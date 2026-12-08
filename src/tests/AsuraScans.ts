@@ -1,4 +1,5 @@
 import { type TestLogger } from "@paperback/types";
+import { expect } from "chai";
 
 import { AsuraScans } from "../AsuraScans/main.js";
 import sourceInfo from "../AsuraScans/pbconfig.js";
@@ -10,6 +11,16 @@ export async function runTests(logger: TestLogger) {
   registerDefaultTests(suite, AsuraScans, sourceInfo);
   registerChapterListChecks(suite, AsuraScans, "solo-leveling-ragnarok", 50);
   registerDiscoverCheck(suite, AsuraScans, "latest");
+  // The API answers "data": null when nothing matches; that must be an empty list, not a crash.
+  suite.test("search with no results", (async () => {
+    const res = await AsuraScans.getSearchResults(
+      { title: "zzqqxx no such title", metadata: {} },
+      undefined,
+      undefined,
+    );
+    expect(res.items).to.deep.equal([]);
+    expect(res.metadata).to.equal(undefined);
+  }) as unknown as () => Promise<void>);
 
   await suite.run();
 }

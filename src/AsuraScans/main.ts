@@ -37,7 +37,7 @@ import {
   type AsuraSearchMetadata,
   type Metadata,
 } from "./models";
-import { AsuraInterceptor, buildUrl, fetchJSON } from "./network";
+import { AsuraInterceptor, buildUrl, fetchCollection, fetchJSON } from "./network";
 import pbconfig from "./pbconfig";
 
 const TRENDING_SECTIONS: Record<string, string> = {
@@ -93,7 +93,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   ): Promise<PagedResults<DiscoverSectionItem>> {
     const period = TRENDING_SECTIONS[section.id];
     if (period) {
-      const res = await fetchJSON<ApiCollection<ApiTrendingItem>>(
+      const res = await fetchCollection<ApiTrendingItem>(
         buildUrl(`${API}/trending/${period}`, { limit: 20 }),
       );
       const type =
@@ -229,9 +229,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
-    const res = await fetchJSON<ApiCollection<ApiChapter>>(
-      `${API}/series/${sourceManga.mangaId}/chapters`,
-    );
+    const res = await fetchCollection<ApiChapter>(`${API}/series/${sourceManga.mangaId}/chapters`);
 
     // Premium / early-access chapters return no pages, so hide them until they become free.
     const free = res.data.filter((c) => !c.is_locked && !c.is_premium);
@@ -271,7 +269,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Helpers ----
 
   private async fetchGenres(): Promise<Tag[]> {
-    const res = await fetchJSON<ApiCollection<ApiGenre>>(`${API}/genres`);
+    const res = await fetchCollection<ApiGenre>(`${API}/genres`);
     return res.data.map((g) => ({ id: g.slug, title: g.name }));
   }
 
@@ -279,7 +277,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     page: number,
     params: Record<string, string | string[] | undefined>,
   ): Promise<ApiCollection<ApiSeriesItem>> {
-    return fetchJSON<ApiCollection<ApiSeriesItem>>(
+    return fetchCollection<ApiSeriesItem>(
       buildUrl(`${API}/series`, {
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,

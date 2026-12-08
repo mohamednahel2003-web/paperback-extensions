@@ -8,7 +8,7 @@ import {
   type Response,
 } from "@paperback/types";
 
-import { DOMAIN } from "./models";
+import { DOMAIN, type ApiCollection } from "./models";
 
 export class AsuraInterceptor extends PaperbackInterceptor {
   override async interceptRequest(request: Request): Promise<Request> {
@@ -68,4 +68,13 @@ export function buildUrl(
     .map(([k, v]) => `${k}=${encodeURIComponent(Array.isArray(v) ? v.join(",") : String(v))}`)
     .join("&");
   return query ? `${base}?${query}` : base;
+}
+
+/**
+ * Fetches a list endpoint. The API returns `"data": null` (not `[]`) when nothing
+ * matches, e.g. a search with no results, so normalise that to an empty list.
+ */
+export async function fetchCollection<T>(url: string): Promise<ApiCollection<T>> {
+  const res = await fetchJSON<Partial<ApiCollection<T>> | null>(url);
+  return { ...res, data: Array.isArray(res?.data) ? res.data : [] };
 }
