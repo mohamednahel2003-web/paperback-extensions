@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-08T19:48:19.686Z",
+  "buildTime": "2026-12-08T19:59:22.254Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.92",
     "types": "1.0.0-alpha.92"
@@ -64,7 +64,7 @@
     {
       "name": "MangaDot",
       "description": "Extension that pulls content from MangaDot.net",
-      "version": "1.0.0-alpha.6",
+      "version": "1.1.0",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -80,6 +80,10 @@
         {
           "name": "Catta1997",
           "github": "https://github.com/Catta1997"
+        },
+        {
+          "name": "mohamednahel2003-web",
+          "github": "https://github.com/mohamednahel2003-web"
         }
       ],
       "id": "MangaDot"
@@ -139,8 +143,8 @@
     },
     {
       "name": "ToonGod",
-      "description": "Extension that pulls content from toongod.com.",
-      "version": "1.0.0-alpha.14",
+      "description": "Extension that pulls content from toongod.org.",
+      "version": "1.1.0",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "ADULT",
@@ -157,6 +161,10 @@
           "name": "Inkdex",
           "website": "https://inkdex.github.io",
           "github": "https://github.com/inkdex"
+        },
+        {
+          "name": "mohamednahel2003-web",
+          "github": "https://github.com/mohamednahel2003-web"
         }
       ],
       "id": "ToonGod"
@@ -164,7 +172,7 @@
     {
       "name": "Toonily",
       "description": "Extension that pulls content from toonily.com.",
-      "version": "1.0.0-alpha.15",
+      "version": "1.1.0",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "ADULT",
@@ -181,6 +189,10 @@
           "name": "Inkdex",
           "website": "https://inkdex.github.io",
           "github": "https://github.com/inkdex"
+        },
+        {
+          "name": "mohamednahel2003-web",
+          "github": "https://github.com/mohamednahel2003-web"
         }
       ],
       "id": "Toonily"
