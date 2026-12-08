@@ -312,6 +312,23 @@ export class MadaraParser {
       genres.push({ title: title, id: id });
     }
 
+    // Newer themes (e.g. Toonily) use <label class="genre-item"><input name="genre[]" value="slug">.
+    if (genres.length === 0) {
+      for (const input of $('input[name="genre[]"]').toArray()) {
+        const id = $(input).attr("value") ?? "";
+        const label = $(input).closest("label");
+        const title = (label.length ? label : $(`label[for="${$(input).attr("id")}"]`))
+          .text()
+          .trim();
+
+        if (!id || !title || genres.some((g) => g.id === id)) {
+          continue;
+        }
+
+        genres.push({ title: title, id: id });
+      }
+    }
+
     const TagSections: TagSection[] = [{ title: "Genres", id: "genres", tags: genres }];
 
     return TagSections;
