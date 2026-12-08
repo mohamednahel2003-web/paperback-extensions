@@ -1,0 +1,223 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Based on inkdex/madara-extensions (ManhwaRaw), rewritten for manhwa-raw.com's current theme */
+
+import {
+  BasicRateLimiter,
+  CloudflareError,
+  CookieStorageInterceptor,
+  DiscoverSectionType,
+  PaperbackInterceptor,
+  type Chapter,
+  type ChapterDetails,
+  type Cookie,
+  type DiscoverSection,
+  type DiscoverSectionItem,
+  type ExtensionImpl,
+  type PagedResults,
+  type Request,
+  type Response,
+  type SearchQuery,
+  type SearchResultItem,
+  type SourceManga,
+} from "@paperback/types";
+import * as cheerio from "cheerio";
+
+import { DOMAIN, hasNextPage, parseCards, parseChapters, parseMangaDetails } from "./parsers";
+import type pbconfig from "./pbconfig";
+
+type Metadata = { page?: number };
+
+class ManhwaRawInterceptor extends PaperbackInterceptor {
+  override async interceptRequest(request: Request): Promise<Request> {
+    return {
+      ...request,
+      headers: { ...request.headers, referer: `${DOMAIN}/` },
+    };
+  }
+
+  override async interceptResponse(
+    _request: Request,
+    response: Response,
+    data: ArrayBuffer,
+  ): Promise<ArrayBuffer> {
+    if (response.headers?.["cf-mitigated"] === "challenge") {
+      throw new CloudflareError({ url: `${DOMAIN}/`, method: "GET" });
+    }
+    return data;
+  }
+}
+
+export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
+  // Gentle rate: the site sits behind Cloudflare and challenges bursts of requests.
+  globalRateLimiter = new BasicRateLimiter("ratelimiter", {
+    numberOfRequests: 3,
+    bufferInterval: 1,
+    ignoreImages: true,
+  });
+  cookieStorageInterceptor = new CookieStorageInterceptor({ storage: "stateManager" });
+  interceptor = new ManhwaRawInterceptor("main");
+
+  /** The search form's anti-spam token (a plain hidden field on every page). */
+  private searchToken?: string;
+
+  async initialise(): Promise<void> {
+    this.cookieStorageInterceptor.registerInterceptor();
+    this.globalRateLimiter.registerInterceptor();
+    this.interceptor.registerInterceptor();
+  }
+
+  async saveCloudflareBypassCookies(cookies: Cookie[]): Promise<void> {
+    for (const cookie of cookies) {
+      if (cookie.name.startsWith("cf") || cookie.name.startsWith("__cf")) {
+        this.cookieStorageInterceptor.setCookie(cookie);
+      }
+    }
+  }
+
+  // ---- Discover ----
+
+  async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return [{ id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates }];
+  }
+
+  async getDiscoverSectionItems(
+    _section: DiscoverSection,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    const page = metadata?.page ?? 1;
+    const $ = await this.load(page > 1 ? `${DOMAIN}/page/${page}/` : `${DOMAIN}/`);
+    this.rememberToken($);
+
+    const items: DiscoverSectionItem[] = parseCards($).map((c) =>
+      c.latestChapterId
+        ? {
+            type: "chapterUpdatesCarouselItem",
+            mangaId: c.mangaId,
+            chapterId: c.latestChapterId,
+            imageUrl: c.imageUrl,
+            title: c.title,
+            subtitle: c.subtitle,
+          }
+        : {
+            type: "simpleCarouselItem",
+            mangaId: c.mangaId,
+            imageUrl: c.imageUrl,
+            title: c.title,
+            subtitle: c.subtitle,
+          },
+    );
+    return { items, metadata: hasNextPage($, page) ? { page: page + 1 } : undefined };
+  }
+
+  // ---- Search ----
+
+  async getSearchResults(
+    query: SearchQuery<Record<string, never>>,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
+    const page = metadata?.page ?? 1;
+    const title = (query.title ?? "")
+      .replace(/[‘’]/g, "'")
+      .replace(/[“”]/g, '"')
+      .trim();
+
+    // An empty search just browses the latest updates.
+    if (!title) {
+      const $ = await this.load(page > 1 ? `${DOMAIN}/page/${page}/` : `${DOMAIN}/`);
+      this.rememberToken($);
+      return {
+        items: parseCards($).map(({ mangaId, imageUrl, title, subtitle }) => ({
+          mangaId,
+          imageUrl,
+          title,
+          subtitle,
+        })),
+        metadata: hasNextPage($, page) ? { page: page + 1 } : undefined,
+      };
+    }
+
+    let $: cheerio.CheerioAPI | undefined;
+    for (let attempt = 0; attempt < 2 && !$; attempt++) {
+      const token = await this.getSearchToken(attempt > 0);
+      const url =
+        page > 1
+          ? `${DOMAIN}/search/${encodeURIComponent(token)}/${encodeURIComponent(title)}/page/${page}/`
+          : `${DOMAIN}/search/?mbk_q=${encodeURIComponent(title)}&mbk_token=${encodeURIComponent(token)}&mbk_hp=`;
+      // 410 = stale token; refresh it once and retry.
+      $ = await this.load(url, [404, 410]);
+    }
+    if (!$) return { items: [] };
+
+    return {
+      items: parseCards($).map(({ mangaId, imageUrl, title, subtitle }) => ({
+        mangaId,
+        imageUrl,
+        title,
+        subtitle,
+      })),
+      metadata: hasNextPage($, page) ? { page: page + 1 } : undefined,
+    };
+  }
+
+  // ---- Manga ----
+
+  async getMangaDetails(mangaId: string): Promise<SourceManga> {
+    return parseMangaDetails(await this.load(`${DOMAIN}/manga/${mangaId}/`), mangaId);
+  }
+
+  async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
+    const $ = await this.load(`${DOMAIN}/manga/${sourceManga.mangaId}/`);
+    return parseChapters($, sourceManga);
+  }
+
+  async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
+    const url = `${DOMAIN}/manga/${chapter.sourceManga.mangaId}/${chapter.chapterId}/`;
+    const $ = await this.load(url);
+
+    // Plain pages, in case the site ever serves unprotected images again.
+    const pages = $("div.page-break img, .reading-content img")
+      .toArray()
+      .map((img) => ($(img).attr("data-src") ?? $(img).attr("src") ?? "").trim())
+      .filter((src) => /^https?:\/\//.test(src) && !/\/(logo|ads?|banner)/i.test(src));
+
+    if (pages.length > 1) {
+      return { id: chapter.chapterId, mangaId: chapter.sourceManga.mangaId, pages };
+    }
+    throw new Error(
+      "ManhwaRaw encrypts chapter images in the page, so they can't be loaded in Paperback. " +
+        `Read it here: ${url}`,
+    );
+  }
+
+  // ---- Helpers ----
+
+  private rememberToken($: cheerio.CheerioAPI): void {
+    const token = $('input[name="mbk_token"]').attr("value");
+    if (token) this.searchToken = token;
+  }
+
+  private async getSearchToken(refresh: boolean): Promise<string> {
+    if (!this.searchToken || refresh) this.rememberToken(await this.load(`${DOMAIN}/`));
+    if (!this.searchToken) throw new Error("ManhwaRaw: search is unavailable right now");
+    return this.searchToken;
+  }
+
+  private async load(url: string): Promise<cheerio.CheerioAPI>;
+  private async load(url: string, softFail: number[]): Promise<cheerio.CheerioAPI | undefined>;
+  private async load(
+    url: string,
+    softFail: number[] = [],
+  ): Promise<cheerio.CheerioAPI | undefined> {
+    const [response, buffer] = await Application.scheduleRequest({ url, method: "GET" });
+    if (response.status === 403 || response.status === 503) {
+      throw new CloudflareError({ url: `${DOMAIN}/`, method: "GET" });
+    }
+    if (softFail.includes(response.status)) return undefined;
+    if (response.status >= 400) {
+      throw new Error(`ManhwaRaw: request failed with status ${response.status}`);
+    }
+    return cheerio.load(Application.arrayBufferToUTF8String(buffer));
+  }
+}
+
+export const ManhwaRaw = new ManhwaRawExtension();
