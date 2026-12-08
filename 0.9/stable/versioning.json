@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-08T19:36:07.889Z",
+  "buildTime": "2026-12-08T19:48:19.686Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.92",
     "types": "1.0.0-alpha.92"
@@ -83,6 +83,32 @@
         }
       ],
       "id": "MangaDot"
+    },
+    {
+      "name": "ManhwaRaw",
+      "description": "Extension that pulls content from manhwa-raw.com.",
+      "version": "2.0.0",
+      "icon": "icon.png",
+      "language": "ko",
+      "contentRating": "ADULT",
+      "capabilities": [
+        1,
+        16,
+        4,
+        64
+      ],
+      "badges": [],
+      "developers": [
+        {
+          "name": "Inkdex",
+          "github": "https://github.com/inkdex"
+        },
+        {
+          "name": "mohamednahel2003-web",
+          "github": "https://github.com/mohamednahel2003-web"
+        }
+      ],
+      "id": "ManhwaRaw"
     },
     {
       "name": "nhentai",
