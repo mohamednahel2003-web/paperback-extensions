@@ -10,6 +10,7 @@ Paperback 0.9 extensions, built on the [Inkdex](https://github.com/inkdex) templ
 | Toonily    | [toonily.com](https://toonily.com)       | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), tuned to make fewer requests             |
 | ToonGod    | [toongod.org](https://www.toongod.org)   | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), tuned to trigger fewer Cloudflare checks |
 | MangaDot   | [mangadot.net](https://mangadot.net)     | 0.9 extension from [inkdex/general-extensions](https://github.com/inkdex/general-extensions)                                         |
+| ManhwaRaw  | [manhwa-raw.com](https://manhwa-raw.com) | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), rewritten for the site's new search      |
 
 ## Installation
 
@@ -24,6 +25,9 @@ https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
 - **MadaraDex**: browsing, search, details and the full chapter list (with real release
   dates and a stable order) work. Chapter images are protected by the site (browser
   verification and encrypted images), so chapters can't be read inside Paperback.
+- **ManhwaRaw**: latest updates, search, details and chapter lists (dates and order from
+  the site) work. The site encrypts chapter images in the page, so chapters open with a
+  link to read them on the site. Cloudflare checks are passed in the app when asked.
 - **AsuraScans**: premium / early-access chapters are hidden until they become free.
 - **ToonGod / Toonily**: Cloudflare may still ask you to verify now and then; tap the cloud icon in the source to do it. Both now send fewer requests, so it should happen less often.
 
