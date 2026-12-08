@@ -2,7 +2,7 @@ import { type TestLogger } from "@paperback/types";
 
 import { MadaraDex } from "../MadaraDex/main.js";
 import sourceInfo from "../MadaraDex/pbconfig.js";
-import { registerChapterListChecks } from "./chapterChecks.js";
+import { registerChapterListChecks, registerDiscoverCheck } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -12,6 +12,7 @@ export async function runTests(logger: TestLogger) {
     chapterProviding: { getChapters: false, getChapterDetails: false },
   });
   registerChapterListChecks(suite, MadaraDex, "eleceed", 400);
+  registerDiscoverCheck(suite, MadaraDex, "latest");
 
   await suite.run();
 }

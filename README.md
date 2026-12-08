@@ -2,11 +2,14 @@
 
 Paperback 0.9 extensions, built on the [Inkdex](https://github.com/inkdex) template and toolchain.
 
-| Extension  | Site                                     | Based on                                                                                                                       |
-| ---------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| AsuraScans | [asurascans.com](https://asurascans.com) | 0.8 extension from [Seyden/community-extensions](https://github.com/Seyden/community-extensions)                               |
-| nhentai    | [nhentai.net](https://nhentai.net)       | 0.8 extension from [TheNetsky/community-extensions](https://github.com/TheNetsky/community-extensions)                         |
-| MadaraDex  | [madaradex.org](https://madaradex.org)   | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), rewritten for the site's new theme |
+| Extension  | Site                                     | Based on                                                                                                                             |
+| ---------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| AsuraScans | [asurascans.com](https://asurascans.com) | 0.8 extension from [Seyden/community-extensions](https://github.com/Seyden/community-extensions)                                     |
+| nhentai    | [nhentai.net](https://nhentai.net)       | 0.8 extension from [TheNetsky/community-extensions](https://github.com/TheNetsky/community-extensions)                               |
+| MadaraDex  | [madaradex.org](https://madaradex.org)   | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), rewritten for the site's new theme       |
+| Toonily    | [toonily.com](https://toonily.com)       | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), tuned to make fewer requests             |
+| ToonGod    | [toongod.org](https://www.toongod.org)   | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), tuned to trigger fewer Cloudflare checks |
+| MangaDot   | [mangadot.net](https://mangadot.net)     | 0.9 extension from [inkdex/general-extensions](https://github.com/inkdex/general-extensions)                                         |
 
 ## Installation
 
@@ -22,6 +25,7 @@ https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
   dates and a stable order) work. Chapter images are protected by the site (browser
   verification and encrypted images), so chapters can't be read inside Paperback.
 - **AsuraScans**: premium / early-access chapters are hidden until they become free.
+- **ToonGod / Toonily**: Cloudflare may still ask you to verify now and then; tap the cloud icon in the source to do it. Both now send fewer requests, so it should happen less often.
 
 ## Development
 

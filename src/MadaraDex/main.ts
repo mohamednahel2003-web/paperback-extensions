@@ -106,7 +106,7 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
   async getDiscoverSections(): Promise<DiscoverSection[]> {
     return [
       { id: "popular_day", title: "Popular Today", type: DiscoverSectionType.featured },
-      { id: "latest", title: "Latest Updates", type: DiscoverSectionType.simpleCarousel },
+      { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
       { id: "popular", title: "Popular This Week", type: DiscoverSectionType.prominentCarousel },
       { id: "new", title: "New Series", type: DiscoverSectionType.simpleCarousel },
       { id: "rating", title: "Highest Rated", type: DiscoverSectionType.simpleCarousel },
@@ -122,6 +122,17 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     const cards = parseCards($);
 
     const items: DiscoverSectionItem[] = cards.map((c) => {
+      if (section.type === DiscoverSectionType.chapterUpdates && c.latestChapterId) {
+        return {
+          type: "chapterUpdatesCarouselItem",
+          mangaId: c.mangaId,
+          chapterId: c.latestChapterId,
+          imageUrl: c.imageUrl,
+          title: c.title,
+          subtitle: c.subtitle,
+          publishDate: c.latestChapterDate,
+        };
+      }
       if (section.type === DiscoverSectionType.featured) {
         return {
           type: "featuredCarouselItem",
@@ -242,7 +253,7 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     if ($("[data-mdx-chapter-claim]").length > 0) {
       throw new Error(
         "MadaraDex now protects chapter images (browser verification + encrypted images), " +
-          "so they can't be loaded in Paperback. Open the chapter on madaradex.org to read it.",
+          `so they can't be loaded in Paperback. Read it here: ${DOMAIN}/title/${chapter.sourceManga.mangaId}/${chapter.chapterId}/`,
       );
     }
     throw new Error(`MadaraDex: no pages found for ${chapter.chapterId}`);

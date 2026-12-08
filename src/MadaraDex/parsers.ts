@@ -11,6 +11,8 @@ export type CardItem = {
   title: string;
   imageUrl: string;
   subtitle: string;
+  latestChapterId?: string;
+  latestChapterDate?: Date;
 };
 
 type LocalContext = {
@@ -57,12 +59,16 @@ export function parseCards($: CheerioAPI): CardItem[] {
     const img = $("img.mdxr-cover, .mdxr-card-art img", card).first();
     const latest = $(".mdxr-chapter-shortcut-name", card).first().text().trim();
     const count = $(".mdxr-card-count", card).first().text().trim();
+    const latestLink = $("a.mdxr-chapter-button", card).first();
+    const releaseAt = Number($("time[data-release-at]", latestLink).attr("data-release-at"));
 
     items.push({
       mangaId,
       title: Application.decodeHTMLEntities(link.attr("title") ?? link.text().trim()),
       imageUrl: absolute(img.attr("src") ?? img.attr("data-src")),
       subtitle: latest || count,
+      latestChapterId: chapterSlugFromUrl(latestLink.attr("href")) || undefined,
+      latestChapterDate: releaseAt > 0 ? new Date(releaseAt * 1000) : undefined,
     });
   }
   return items;
@@ -114,7 +120,8 @@ export function parseMangaDetails($: CheerioAPI, mangaId: string): SourceManga {
       primaryTitle: Application.decodeHTMLEntities(title),
       secondaryTitles: (ctx.aliases ?? []).map((a) => Application.decodeHTMLEntities(a)),
       thumbnailUrl: absolute(ctx.cover ?? $(".mdxr-series-cover img").attr("src")),
-      synopsis: Application.decodeHTMLEntities(synopsis),
+      // Chapters can only be read on the site, so lead with a direct link to the title.
+      synopsis: `Read on site: ${DOMAIN}/title/${mangaId}/\n\n${Application.decodeHTMLEntities(synopsis)}`,
       author: ctx.author ?? fact("author"),
       artist: ctx.artist ?? fact("artist"),
       status: status.includes("complete") || status === "end" ? "Completed" : "Ongoing",

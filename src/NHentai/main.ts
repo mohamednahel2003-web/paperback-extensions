@@ -298,6 +298,7 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
           ...groupTag("character", "Characters"),
           ...groupTag("group", "Groups"),
           ...groupTag("category", "Categories"),
+          ...groupTag("language", "Languages"),
         ],
         shareUrl: `${DOMAIN}/g/${mangaId}/`,
       },

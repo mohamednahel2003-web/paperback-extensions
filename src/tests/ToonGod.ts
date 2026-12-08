@@ -1,0 +1,17 @@
+import { type TestLogger } from "@paperback/types";
+
+import { ToonGod } from "../ToonGod/main.js";
+import sourceInfo from "../ToonGod/pbconfig.js";
+import { TestSuite, registerDefaultTests } from "./suite.js";
+
+export async function runTests(logger: TestLogger) {
+  const suite = new TestSuite("ToonGod tests", logger);
+  // Cloudflare challenges automated clients (CI), so only offline checks run here.
+  registerDefaultTests(suite, ToonGod, sourceInfo, {
+    searchResultsProviding: false,
+    mangaProviding: false,
+    chapterProviding: false,
+  });
+
+  await suite.run();
+}

@@ -80,7 +80,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   async getDiscoverSections(): Promise<DiscoverSection[]> {
     return [
       { id: "trending", title: "Trending", type: DiscoverSectionType.featured },
-      { id: "latest", title: "Latest Updates", type: DiscoverSectionType.simpleCarousel },
+      { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
       { id: "weekly", title: "Popular This Week", type: DiscoverSectionType.prominentCarousel },
       { id: "monthly", title: "Popular This Month", type: DiscoverSectionType.simpleCarousel },
       { id: "all_time", title: "Popular All Time", type: DiscoverSectionType.simpleCarousel },
@@ -122,13 +122,20 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     const page = metadata?.page ?? 1;
     const res = await this.fetchSeriesPage(page, { sort: "latest", order: "desc" });
     return {
-      items: res.data.map((item) => ({
-        type: "simpleCarouselItem",
-        mangaId: item.slug,
-        imageUrl: item.cover,
-        title: Application.decodeHTMLEntities(item.title),
-        subtitle: this.latestChapterLabel(item),
-      })),
+      items: res.data.map((item) => {
+        // Point at the newest chapter you can actually read (premium ones have no pages).
+        const chapter =
+          item.latest_chapters?.find((c) => !c.is_premium) ?? item.latest_chapters?.[0];
+        return {
+          type: "chapterUpdatesCarouselItem",
+          mangaId: item.slug,
+          chapterId: String(chapter?.number ?? ""),
+          imageUrl: item.cover,
+          title: Application.decodeHTMLEntities(item.title),
+          subtitle: chapter ? `Chapter ${chapter.number}` : "",
+          publishDate: chapter?.published_at ? new Date(chapter.published_at) : undefined,
+        };
+      }),
       metadata: this.nextPage(page, res.data.length, res.meta),
     };
   }
@@ -197,6 +204,11 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     ).trim();
 
     const tags: Tag[] = (s.genres ?? []).map((g) => ({ id: g.slug, title: g.name }));
+    if (s.type)
+      tags.unshift({
+        id: `type-${s.type}`,
+        title: s.type.charAt(0).toUpperCase() + s.type.slice(1),
+      });
 
     return {
       mangaId,

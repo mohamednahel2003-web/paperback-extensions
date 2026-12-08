@@ -1,4 +1,9 @@
-import type { Chapter, ChapterProviding, SourceManga } from "@paperback/types";
+import type {
+  Chapter,
+  ChapterProviding,
+  DiscoverSectionProviding,
+  SourceManga,
+} from "@paperback/types";
 import { expect } from "chai";
 
 import type { TestSuite } from "./suite.js";
@@ -42,5 +47,21 @@ export function registerChapterListChecks(
         date: first.at(-1)?.publishDate,
       },
     };
+  }) as unknown as () => Promise<void>);
+}
+
+/** Checks a discover section returns items and reports the first one. */
+export function registerDiscoverCheck(
+  suite: TestSuite,
+  extension: DiscoverSectionProviding,
+  sectionId: string,
+) {
+  suite.test(`discover(${sectionId})`, (async () => {
+    const sections = await extension.getDiscoverSections();
+    const section = sections.find((s) => s.id === sectionId);
+    expect(section, "section exists").to.not.be.undefined;
+    const result = await extension.getDiscoverSectionItems(section!, undefined);
+    expect(result.items).to.not.be.empty;
+    return result.items[0];
   }) as unknown as () => Promise<void>);
 }
