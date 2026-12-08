@@ -1,0 +1,46 @@
+import type { Chapter, ChapterProviding, SourceManga } from "@paperback/types";
+import { expect } from "chai";
+
+import type { TestSuite } from "./suite.js";
+
+/**
+ * Checks that a chapter list is complete, dated from the site (not "now"),
+ * and has a stable, strictly ordered sortingIndex.
+ */
+export function registerChapterListChecks(
+  suite: TestSuite,
+  extension: ChapterProviding,
+  mangaId: string,
+  minChapters: number,
+) {
+  suite.test(`chapterList(${mangaId})`, (async () => {
+    const sourceManga = { mangaId } as SourceManga;
+    const first = await extension.getChapters(sourceManga);
+    const second = await extension.getChapters(sourceManga);
+
+    expect(first.length).to.be.at.least(minChapters);
+
+    const now = Date.now();
+    const datedNow = first.filter(
+      (c: Chapter) => c.publishDate && Math.abs(now - c.publishDate.getTime()) < 60_000,
+    );
+    expect(datedNow.length, "chapters dated 'now'").to.be.at.most(2);
+
+    const idx = first.map((c) => c.sortingIndex ?? 0);
+    for (let i = 1; i < idx.length; i++) expect(idx[i - 1]).to.be.greaterThan(idx[i]!);
+
+    expect(second.map((c) => `${c.chapterId}:${c.sortingIndex}`)).to.deep.equal(
+      first.map((c) => `${c.chapterId}:${c.sortingIndex}`),
+    );
+
+    return {
+      count: first.length,
+      newest: { id: first[0]?.chapterId, num: first[0]?.chapNum, date: first[0]?.publishDate },
+      oldest: {
+        id: first.at(-1)?.chapterId,
+        num: first.at(-1)?.chapNum,
+        date: first.at(-1)?.publishDate,
+      },
+    };
+  }) as unknown as () => Promise<void>);
+}

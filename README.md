@@ -1,0 +1,42 @@
+# Paperback Extensions (0.9)
+
+Paperback 0.9 extensions, built on the [Inkdex](https://github.com/inkdex) template and toolchain.
+
+| Extension  | Site                                     | Based on                                                                                                                       |
+| ---------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| AsuraScans | [asurascans.com](https://asurascans.com) | 0.8 extension from [Seyden/community-extensions](https://github.com/Seyden/community-extensions)                               |
+| nhentai    | [nhentai.net](https://nhentai.net)       | 0.8 extension from [TheNetsky/community-extensions](https://github.com/TheNetsky/community-extensions)                         |
+| MadaraDex  | [madaradex.org](https://madaradex.org)   | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), rewritten for the site's new theme |
+
+## Installation
+
+In Paperback, add this repository URL as an extension source:
+
+```
+https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
+```
+
+## Notes
+
+- **MadaraDex**: browsing, search, details and the full chapter list (with real release
+  dates and a stable order) work. Chapter images are protected by the site (browser
+  verification and encrypted images), so chapters can't be read inside Paperback.
+- **AsuraScans**: premium / early-access chapters are hidden until they become free.
+
+## Development
+
+Requires Node.js 22+.
+
+```sh
+npm install
+npm run conformance   # type-check, lint, format check
+npm test              # live tests against the sites
+npm run bundle        # build into ./bundles
+npm run serve         # serve locally to test on a device
+```
+
+Pushing to the `0.9/stable` branch builds the extensions and publishes them to GitHub Pages.
+
+## License
+
+GPL-3.0-or-later. Original extension authors are credited in each `pbconfig.ts`.
