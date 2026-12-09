@@ -8,6 +8,7 @@ import {
   registerDiscoverCheck,
   registerHomeRowsCheck,
   registerHomeRowsEditCheck,
+  registerDisplayOptionsCheck,
   registerExtraRowsCheck,
   registerGenreRowsCheck,
   registerRowLayoutCheck,
@@ -37,6 +38,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, AsuraScans);
   registerGenreRowsCheck(suite, AsuraScans as never);
   registerExtraRowsCheck(suite, AsuraScans as never);
+  registerDisplayOptionsCheck(suite, AsuraScans as never);
   registerHomeRowsEditCheck(suite, AsuraScans as never);
 
   await suite.run();

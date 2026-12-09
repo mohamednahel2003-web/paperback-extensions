@@ -3,6 +3,7 @@ import { type TestLogger } from "@paperback/types";
 import { ToonGod } from "../ToonGod/main.js";
 import sourceInfo from "../ToonGod/pbconfig.js";
 import {
+  registerDisplayOptionsCheck,
   registerExtraRowsCheck,
   registerHomeRowsEditCheck,
   registerGenreRowsCheck,
@@ -24,6 +25,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, ToonGod);
   registerGenreRowsCheck(suite, ToonGod as never);
   registerExtraRowsCheck(suite, ToonGod as never);
+  registerDisplayOptionsCheck(suite, ToonGod as never);
   registerHomeRowsEditCheck(suite, ToonGod as never);
 
   await suite.run();

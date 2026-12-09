@@ -18,6 +18,7 @@ import {
   type SearchResultItem,
   type SortingOption,
   type SourceManga,
+  type UpdateManager,
   type Tag,
 } from "@paperback/types";
 
@@ -29,6 +30,9 @@ import {
   subtitleWith,
   withDefaultSort,
   styleItems,
+  byRelevance,
+  withAltTitles,
+  skipFilteredUpdates,
 } from "../shared/settings";
 import { AsuraSearchForm } from "./forms";
 import {
@@ -107,8 +111,14 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     return applyHomeRows(this.allRows());
   }
 
+  /** Skips library titles that match the Updates settings (no requests needed). */
+  async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
+    await skipFilteredUpdates(updateManager);
+  }
+
   async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
+      updates: true,
       rows: this.allRows(),
       ratingLabel: "Show rating",
       sorting: SORTING_OPTIONS,
@@ -249,6 +259,15 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     metadata: Metadata | undefined,
     sortingOption: SortingOption | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
+    const results = await this.searchPage(query, metadata, sortingOption);
+    return { ...results, items: byRelevance(query.title, results.items) };
+  }
+
+  private async searchPage(
+    query: SearchQuery<AsuraSearchMetadata>,
+    metadata: Metadata | undefined,
+    sortingOption: SortingOption | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
     const page = metadata?.page ?? 1;
     const filters = query.metadata;
     const title = (query.title ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
@@ -279,6 +298,10 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Manga ----
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
+    return withAltTitles(await this.loadMangaDetails(mangaId));
+  }
+
+  private async loadMangaDetails(mangaId: string): Promise<SourceManga> {
     // The API answers either { series } or { data: { series } } depending on the title.
     const res = await fetchJSON<{ series?: ApiSeriesDetail; data?: { series?: ApiSeriesDetail } }>(
       `${API}/series/${mangaId}`,

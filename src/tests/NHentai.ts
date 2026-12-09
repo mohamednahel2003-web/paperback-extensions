@@ -3,6 +3,7 @@ import { type TestLogger } from "@paperback/types";
 import { NHentai } from "../NHentai/main.js";
 import sourceInfo from "../NHentai/pbconfig.js";
 import {
+  registerDisplayOptionsCheck,
   registerExtraRowsCheck,
   registerHomeRowsEditCheck,
   registerGenreRowsCheck,
@@ -19,6 +20,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, NHentai);
   registerGenreRowsCheck(suite, NHentai as never);
   registerExtraRowsCheck(suite, NHentai as never);
+  registerDisplayOptionsCheck(suite, NHentai as never);
   registerHomeRowsEditCheck(suite, NHentai as never);
 
   await suite.run();

@@ -21,6 +21,7 @@ import {
   type SearchResultItem,
   type SortingOption,
   type SourceManga,
+  type UpdateManager,
   type Tag,
 } from "@paperback/types";
 import * as cheerio from "cheerio";
@@ -33,6 +34,9 @@ import {
   subtitleWith,
   withDefaultSort,
   styleItems,
+  byRelevance,
+  withAltTitles,
+  skipFilteredUpdates,
 } from "../shared/settings";
 import { MadaraDexSearchForm, TYPES, type MadaraDexSearchMetadata } from "./forms";
 import {
@@ -117,8 +121,14 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     return applyHomeRows(this.allRows());
   }
 
+  /** Skips library titles that match the Updates settings (no requests needed). */
+  async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
+    await skipFilteredUpdates(updateManager);
+  }
+
   async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
+      updates: true,
       rows: this.allRows(),
       ratingLabel: "Show rating / views",
       sorting: SORTING_OPTIONS,
@@ -232,6 +242,15 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     metadata: Metadata | undefined,
     sortingOption: SortingOption | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
+    const results = await this.searchPage(query, metadata, sortingOption);
+    return { ...results, items: byRelevance(query.title, results.items) };
+  }
+
+  private async searchPage(
+    query: SearchQuery<MadaraDexSearchMetadata>,
+    metadata: Metadata | undefined,
+    sortingOption: SortingOption | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
     const page = metadata?.page ?? 1;
     const f = query.metadata;
     const params: Record<string, string> = {
@@ -260,6 +279,10 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Manga ----
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
+    return withAltTitles(await this.loadMangaDetails(mangaId));
+  }
+
+  private async loadMangaDetails(mangaId: string): Promise<SourceManga> {
     const $ = await this.load(`${DOMAIN}/title/${mangaId}/`);
     return parseMangaDetails($, mangaId);
   }

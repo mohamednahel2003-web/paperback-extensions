@@ -20,6 +20,7 @@ import {
   type SearchQuery,
   type SearchResultItem,
   type SourceManga,
+  type UpdateManager,
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
@@ -29,6 +30,9 @@ import {
   styleItems,
   tagRowItems,
   type HomeRow,
+  byRelevance,
+  withAltTitles,
+  skipFilteredUpdates,
 } from "../shared/settings";
 
 type ManhwaRawSearchMetadata = { genre?: string };
@@ -161,8 +165,17 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
     return applyHomeRows(this.allRows());
   }
 
+  /** Skips library titles that match the Updates settings (no requests needed). */
+  async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
+    await skipFilteredUpdates(updateManager);
+  }
+
   async getSettingsForm(): Promise<Form> {
-    return new SourceSettingsForm({ rows: this.allRows(), ratingLabel: "Show rating" });
+    return new SourceSettingsForm({
+      updates: true,
+      rows: this.allRows(),
+      ratingLabel: "Show rating",
+    });
   }
 
   async getDiscoverSectionItems(
@@ -223,6 +236,14 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
     query: SearchQuery<ManhwaRawSearchMetadata>,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
+    const results = await this.searchPage(query, metadata);
+    return { ...results, items: byRelevance(query.title, results.items) };
+  }
+
+  private async searchPage(
+    query: SearchQuery<ManhwaRawSearchMetadata>,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
     const page = metadata?.page ?? 1;
     const title = (query.title ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
 
@@ -272,6 +293,10 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Manga ----
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
+    return withAltTitles(await this.loadMangaDetails(mangaId));
+  }
+
+  private async loadMangaDetails(mangaId: string): Promise<SourceManga> {
     return parseMangaDetails(await this.load(`${DOMAIN}/manga/${mangaId}/`), mangaId);
   }
 

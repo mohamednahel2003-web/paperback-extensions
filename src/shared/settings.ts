@@ -22,6 +22,8 @@ import {
   type DiscoverSection,
   type DiscoverSectionItem,
   type PagedResults,
+  type SourceManga,
+  type UpdateManager,
   type FormItemElement,
   type FormSectionElement,
   type SortingOption,
@@ -34,6 +36,12 @@ const SHOWN_KEY = "home_rows_shown";
 const LAYOUT_KEY = "home_rows_layout";
 const RATING_KEY = "show_rating";
 const SORT_KEY = "default_sort";
+const CHAPTER_KEY = "show_chapter";
+const ALT_TITLES_KEY = "alt_titles_in_synopsis";
+const RELEVANCE_KEY = "relevance_search";
+const SKIP_STATUS_KEY = "update_skip_status";
+const SKIP_UNREAD_KEY = "update_skip_unread";
+const SKIP_NEW_KEY = "update_skip_new";
 
 function readStringArray(key: string): string[] {
   const value = Application.getState(key) as unknown;
@@ -390,7 +398,184 @@ export function showRating(): boolean {
 
 /** "Chapter 12 | ★ 9.1": joins the parts that exist; the rating only if enabled. */
 export function subtitleWith(chapter: string | undefined, rating?: string): string {
-  return [chapter, showRating() ? rating : undefined].filter(Boolean).join(" | ");
+  return [showChapter() ? chapter : undefined, showRating() ? rating : undefined]
+    .filter(Boolean)
+    .join(" | ");
+}
+
+/** Whether to show the latest chapter (nhentai: page count) under titles. */
+export function showChapter(): boolean {
+  return (Application.getState(CHAPTER_KEY) as boolean | undefined) ?? true;
+}
+
+// ---- Details ----
+
+/** Adds "Also known as" to a title's description when that setting is on. */
+export function withAltTitles(manga: SourceManga): SourceManga {
+  if (Application.getState(ALT_TITLES_KEY) !== true) return manga;
+  const info = manga.mangaInfo;
+  const alts = [...new Set(info.secondaryTitles ?? [])].filter(
+    (t) => t && t.trim() && t !== info.primaryTitle,
+  );
+  if (!alts.length) return manga;
+  return {
+    ...manga,
+    mangaInfo: {
+      ...info,
+      synopsis: `Also known as: ${alts.join(" · ")}\n\n${info.synopsis ?? ""}`.trim(),
+    },
+  };
+}
+
+// ---- Search ----
+
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** 0 (no match) to 1 (same title): exact > starts with > contains > shared words. */
+function matchScore(query: string, title: string): number {
+  const q = normalize(query);
+  const t = normalize(title);
+  if (!q || !t) return 0;
+  if (t === q) return 1;
+  if (t.startsWith(q)) return 0.9;
+  if (t.includes(q)) return 0.8;
+  const words = q.split(" ");
+  const titleWords = new Set(t.split(" "));
+  return (0.7 * words.filter((w) => titleWords.has(w)).length) / words.length;
+}
+
+/**
+ * Best matches first (setting on by default). Sorts within the page the site sent, keeping
+ * the site's order for equal matches.
+ */
+export function byRelevance<T extends { title: string }>(
+  query: string | undefined,
+  items: T[],
+): T[] {
+  if (!query?.trim() || Application.getState(RELEVANCE_KEY) === false) return items;
+  return items
+    .map((item, i) => ({ item, i, score: matchScore(query, item.title) }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((x) => x.item);
+}
+
+// ---- Library updates ----
+
+/** "Completed", "End", "Finished" -> "completed"; "On Hold" -> "hiatus"; and so on. */
+function statusGroup(status: string | undefined): string {
+  const s = (status ?? "").toLowerCase();
+  if (/complet|finish|\bend(ed)?\b/.test(s)) return "completed";
+  if (/hiatus|hold|pause/.test(s)) return "hiatus";
+  if (/cancel|drop|discontinu|abandon/.test(s)) return "cancelled";
+  if (s) return "ongoing";
+  return "unknown";
+}
+
+const SKIP_STATUSES = [
+  { id: "completed", title: "Completed" },
+  { id: "hiatus", title: "On Hiatus" },
+  { id: "cancelled", title: "Cancelled / Dropped" },
+  { id: "ongoing", title: "Ongoing" },
+];
+
+const skipCountItems = (noun: string) => [
+  { id: "0", title: "Don't skip" },
+  { id: "1", title: `1+ ${noun}` },
+  { id: "25", title: "25%+" },
+  { id: "50", title: "50%+" },
+  { id: "75", title: "75%+" },
+  { id: "100", title: "100%" },
+];
+
+function shouldSkipByCount(threshold: number, count?: number, total?: number): boolean {
+  if (threshold <= 0 || count === undefined || !total) return false;
+  if (threshold === 1) return count > 0;
+  return (count / total) * 100 >= threshold;
+}
+
+/** Why a library title would be skipped when checking for updates, or undefined. */
+export function updateSkipReason(manga: SourceManga): string | undefined {
+  const statuses = readStringArray(SKIP_STATUS_KEY);
+  const group = statusGroup(manga.mangaInfo?.status);
+  if (statuses.includes(group)) return group;
+  const unread = Number(Application.getState(SKIP_UNREAD_KEY) ?? 0);
+  if (shouldSkipByCount(unread, manga.unreadChapterCount, manga.chapterCount)) return "unread";
+  const fresh = Number(Application.getState(SKIP_NEW_KEY) ?? 0);
+  if (shouldSkipByCount(fresh, manga.newChapterCount, manga.chapterCount)) return "new";
+  return undefined;
+}
+
+/**
+ * Skips library titles that match the Updates settings; the app checks the rest as usual.
+ * Uses only what the app already knows, so it costs no requests.
+ */
+export async function skipFilteredUpdates(updateManager: UpdateManager): Promise<void> {
+  for (const manga of updateManager.getQueuedItems()) {
+    if (updateSkipReason(manga)) await updateManager.setUpdatePriority(manga.mangaId, "skip");
+  }
+}
+
+class UpdatesForm extends Form {
+  async setStatuses(value: string[]): Promise<void> {
+    Application.setState(value, SKIP_STATUS_KEY);
+  }
+  async setUnread(value: string[]): Promise<void> {
+    Application.setState(value[0] ?? "0", SKIP_UNREAD_KEY);
+  }
+  async setNew(value: string[]): Promise<void> {
+    Application.setState(value[0] ?? "0", SKIP_NEW_KEY);
+  }
+
+  override getSections(): FormSectionElement<unknown>[] {
+    const unread = (Application.getState(SKIP_UNREAD_KEY) as string | undefined) ?? "0";
+    const fresh = (Application.getState(SKIP_NEW_KEY) as string | undefined) ?? "0";
+    return [
+      Section(
+        {
+          id: "skip",
+          header: "Skip when checking for updates",
+          footer:
+            "Skipped titles aren't checked for new chapters, which makes library updates faster. Unread and new are a count or a share of the title's chapters.",
+        },
+        [
+          SelectRow("skip_status", {
+            title: "Skip by status",
+            layout: "list",
+            value: readStringArray(SKIP_STATUS_KEY),
+            items: SKIP_STATUSES,
+            minItemCount: 0,
+            maxItemCount: SKIP_STATUSES.length,
+            onValueChange: Application.Selector(this as UpdatesForm, "setStatuses"),
+          }),
+          SelectRow("skip_unread", {
+            title: "Skip by unread chapters",
+            layout: "list",
+            value: [unread],
+            items: skipCountItems("unread"),
+            minItemCount: 1,
+            maxItemCount: 1,
+            onValueChange: Application.Selector(this as UpdatesForm, "setUnread"),
+          }),
+          SelectRow("skip_new", {
+            title: "Skip by new chapters",
+            layout: "list",
+            value: [fresh],
+            items: skipCountItems("new"),
+            minItemCount: 1,
+            maxItemCount: 1,
+            onValueChange: Application.Selector(this as UpdatesForm, "setNew"),
+          }),
+        ],
+      ),
+    ];
+  }
 }
 
 /** The sorting options with the user's default first (the app pre-selects the first). */
@@ -403,6 +588,10 @@ export function withDefaultSort(options: SortingOption[]): SortingOption[] {
 export type DisplayOptions = {
   /** Label for the rating toggle, e.g. "Show rating", "Show likes"; omit if none. */
   ratingLabel?: string;
+  /** Label for the chapter toggle (default "Show latest chapter"); false if the source has none. */
+  chapterLabel?: string | false;
+  /** Whether library updates can be filtered (adds the Updates page). */
+  updates?: boolean;
   /** Search sort options; omit if the source has none. */
   sorting?: SortingOption[];
 };
@@ -421,8 +610,31 @@ class DisplayForm extends Form {
     Application.setState(value[0], SORT_KEY);
   }
 
+  async setChapter(value: boolean): Promise<void> {
+    Application.setState(value, CHAPTER_KEY);
+    Application.invalidateDiscoverSections();
+  }
+
+  async setAltTitles(value: boolean): Promise<void> {
+    Application.setState(value, ALT_TITLES_KEY);
+  }
+
+  async setRelevance(value: boolean): Promise<void> {
+    Application.setState(value, RELEVANCE_KEY);
+  }
+
   override getSections(): FormSectionElement<unknown>[] {
     const rows: FormItemElement<unknown>[] = [];
+    if (this.opts.chapterLabel !== false) {
+      rows.push(
+        ToggleRow("show_chapter", {
+          title: this.opts.chapterLabel ?? "Show latest chapter",
+          subtitle: "Under titles on home rows and in search.",
+          value: showChapter(),
+          onValueChange: Application.Selector(this as DisplayForm, "setChapter"),
+        }),
+      );
+    }
     if (this.opts.ratingLabel) {
       rows.push(
         ToggleRow("show_rating", {
@@ -449,7 +661,23 @@ class DisplayForm extends Form {
         }),
       );
     }
-    return [Section("display", rows)];
+    return [
+      Section({ id: "display", header: "Display" }, rows),
+      Section({ id: "search", header: "Search & details" }, [
+        ToggleRow("relevance_search", {
+          title: "Best matches first",
+          subtitle: "Sorts each page of search results by how well the title matches.",
+          value: Application.getState(RELEVANCE_KEY) !== false,
+          onValueChange: Application.Selector(this as DisplayForm, "setRelevance"),
+        }),
+        ToggleRow("alt_titles", {
+          title: "Alt titles in description",
+          subtitle: "Adds the title's other names above its description.",
+          value: Application.getState(ALT_TITLES_KEY) === true,
+          onValueChange: Application.Selector(this as DisplayForm, "setAltTitles"),
+        }),
+      ]),
+    ];
   }
 }
 
@@ -468,7 +696,6 @@ export class SourceSettingsForm extends Form {
   }
 
   override getSections(): FormSectionElement<unknown>[] {
-    const hasDisplay = !!this.opts.ratingLabel || !!this.opts.sorting?.length;
     return [
       Section("main", [
         NavigationRow("home_rows", {
@@ -481,11 +708,16 @@ export class SourceSettingsForm extends Form {
           subtitle: "Featured, large or small covers, per row",
           form: new RowLayoutForm(() => visibleRows(this.opts.rows)),
         }),
-        ...(hasDisplay
+        NavigationRow("display", {
+          title: "Display & search",
+          form: new DisplayForm(this.opts),
+        }),
+        ...(this.opts.updates
           ? [
-              NavigationRow("display", {
-                title: "Display & search",
-                form: new DisplayForm(this.opts),
+              NavigationRow("updates", {
+                title: "Updates",
+                subtitle: "Skip titles when checking the library",
+                form: new UpdatesForm(),
               }),
             ]
           : []),

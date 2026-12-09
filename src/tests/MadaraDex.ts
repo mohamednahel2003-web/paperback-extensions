@@ -7,6 +7,7 @@ import {
   registerDiscoverCheck,
   registerHomeRowsCheck,
   registerHomeRowsEditCheck,
+  registerDisplayOptionsCheck,
   registerExtraRowsCheck,
   registerGenreRowsCheck,
   registerRowLayoutCheck,
@@ -29,6 +30,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, MadaraDex);
   registerGenreRowsCheck(suite, MadaraDex as never);
   registerExtraRowsCheck(suite, MadaraDex as never);
+  registerDisplayOptionsCheck(suite, MadaraDex as never);
   registerHomeRowsEditCheck(suite, MadaraDex as never);
 
   await suite.run();

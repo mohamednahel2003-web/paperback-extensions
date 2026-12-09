@@ -27,6 +27,7 @@ import {
   type SearchResultItem,
   type SortingOption,
   type SourceManga,
+  type UpdateManager,
   type Tag,
 } from "@paperback/types";
 
@@ -38,6 +39,9 @@ import {
   SourceSettingsForm,
   subtitleWith,
   styleItems,
+  byRelevance,
+  withAltTitles,
+  skipFilteredUpdates,
 } from "../shared/settings";
 import type pbconfig from "./pbconfig";
 import {
@@ -174,10 +178,17 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
     }
   }
 
+  /** Skips library titles that match the Updates settings (no requests needed). */
+  async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
+    await skipFilteredUpdates(updateManager);
+  }
+
   async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
+      updates: true,
       rows: this.allRows(),
       ratingLabel: "Show favourites",
+      chapterLabel: "Show page count",
       extra: [{ title: "Language & search", form: new NHentaiSettingsForm() }],
     });
   }
@@ -266,6 +277,15 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
     metadata: Metadata | undefined,
     sortingOption: SortingOption | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
+    const results = await this.searchPage(query, metadata, sortingOption);
+    return { ...results, items: byRelevance(query.title, results.items) };
+  }
+
+  private async searchPage(
+    query: SearchQuery<NHSearchMetadata>,
+    metadata: Metadata | undefined,
+    sortingOption: SortingOption | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
     if (metadata?.stop) return { items: [], metadata: undefined };
 
     const page = metadata?.page ?? 1;
@@ -314,6 +334,10 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Manga ----
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
+    return withAltTitles(await this.loadMangaDetails(mangaId));
+  }
+
+  private async loadMangaDetails(mangaId: string): Promise<SourceManga> {
     const g = await this.gallery(mangaId);
     const artist = g.tags.find((t) => t.type === "artist")?.name;
     const groupTag = (type: string, title: string) => {

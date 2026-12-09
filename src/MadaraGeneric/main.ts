@@ -20,6 +20,7 @@ import {
   type SearchResultItem,
   type SortingOption,
   type SourceManga,
+  type UpdateManager,
   type Tag,
   type TagSection,
 } from "@paperback/types";
@@ -32,6 +33,9 @@ import {
   tagRowItems,
   withDefaultSort,
   type HomeRow,
+  byRelevance,
+  withAltTitles,
+  skipFilteredUpdates,
 } from "../shared/settings";
 import type { basePbConfig } from "./config";
 import { getUsePostIds, MadaraSearchForm, MadaraSettings } from "./forms";
@@ -210,8 +214,14 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
     this.requestManager?.registerInterceptor();
   }
 
+  /** Skips library titles that match the Updates settings (no requests needed). */
+  async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
+    await skipFilteredUpdates(updateManager);
+  }
+
   async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
+      updates: true,
       rows: this.allRows(),
       ratingLabel: "Show rating",
       sorting: SORTING_OPTIONS,
@@ -220,6 +230,10 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   }
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
+    return withAltTitles(await this.loadMangaDetails(mangaId));
+  }
+
+  private async loadMangaDetails(mangaId: string): Promise<SourceManga> {
     const [_response, buffer] = await Application.scheduleRequest({
       url: getUsePostIds(this.usePostIds)
         ? `${this.domain}/?p=${mangaId}/`
@@ -482,6 +496,15 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   }
 
   async getSearchResults(
+    query: SearchQuery<MadaraSearchMetadata>,
+    metadata: Metadata | undefined,
+    sortingOption: SortingOption | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
+    const results = await this.searchPage(query, metadata, sortingOption);
+    return { ...results, items: byRelevance(query.title, results.items) };
+  }
+
+  private async searchPage(
     query: SearchQuery<MadaraSearchMetadata>,
     metadata: Metadata | undefined,
     sortingOption: SortingOption | undefined,

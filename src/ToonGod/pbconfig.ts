@@ -11,7 +11,7 @@ export default {
   name: "ToonGod",
   description: "Extension that pulls content from toongod.org.",
   // Above upstream's 1.0.0-alpha.x so Paperback offers it as an update.
-  version: "1.6.0",
+  version: "1.7.0",
   contentRating: ContentRating.ADULT,
   developers: [
     ...basePbConfig.developers,

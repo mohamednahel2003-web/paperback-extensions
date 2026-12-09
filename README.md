@@ -28,6 +28,10 @@ https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
   source's home page. _Display & search_ toggles the rating (Webtoon: likes, nhentai:
   favourites) next to the latest chapter, and sets the default search sort. Source-specific
   options (languages, Canvas, Madara advanced) are on their own page.
+- **Display & search**: show or hide the latest chapter and the rating, best matches first in
+  search, alt titles in descriptions, default search sort.
+- **Updates**: skip library titles by status (e.g. Completed), unread or new chapters when
+  checking for updates (taken from MangaDex; costs no requests).
 - **Extra rows**: Genres rows on every source (nhentai: Popular Tags; MangaDex also Themes,
   Formats and Demographics), Type rows on Asura and MadaraDex, plus Top Rated, Newest,
   Most Viewed, A to Z, Uncensored, Cancelled/Dropped and Completed rows where the site has

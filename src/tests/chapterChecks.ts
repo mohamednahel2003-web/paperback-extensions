@@ -259,3 +259,103 @@ export function registerHomeRowsEditCheck(
     return `${start.length} rows: hide, restore and drag of "${first}" ok`;
   }) as unknown as () => Promise<void>);
 }
+
+type FullExtension = DiscoverSectionProviding & {
+  getSearchResults(
+    query: unknown,
+    metadata: unknown,
+    sort: unknown,
+  ): Promise<{
+    items: { mangaId: string; title: string; subtitle?: string }[];
+  }>;
+  getSortingOptions?(query?: unknown): Promise<unknown[]>;
+  getMangaDetails(id: string): Promise<SourceManga>;
+  processTitlesForUpdates?(manager: unknown): Promise<void>;
+};
+
+/** Best-match search, alt titles, the chapter toggle and update skipping. */
+export function registerDisplayOptionsCheck(suite: TestSuite, extension: FullExtension) {
+  suite.test("displayOptions", (async () => {
+    const report: string[] = [];
+    const row = (await extension.getDiscoverSections()).find((s) => s.type !== 4)!;
+    const firstItems = async () =>
+      (await extension.getDiscoverSectionItems(row, undefined)).items as {
+        mangaId: string;
+        title: string;
+        subtitle?: string;
+        supertitle?: string;
+      }[];
+    const items = await firstItems();
+    const target = items[0]!;
+
+    // Best matches first: searching a title's first words puts that title near the top.
+    const query = target.title.split(/\s+/).slice(0, 3).join(" ");
+    const sort = (await extension.getSortingOptions?.({ title: query }))?.[0];
+    const found = await extension.getSearchResults({ title: query }, undefined, sort);
+    const rank = found.items.findIndex((i) => i.title === target.title);
+    report.push(`search "${query}": match #${rank + 1} of ${found.items.length}`);
+
+    // Alt titles in description.
+    Application.setState(true, "alt_titles_in_synopsis");
+    try {
+      const details = await extension.getMangaDetails(target.mangaId);
+      const alts = details.mangaInfo.secondaryTitles?.length ?? 0;
+      const has = details.mangaInfo.synopsis.startsWith("Also known as");
+      if (alts) expect(has, "alt titles added").to.be.true;
+      report.push(`alt titles: ${alts ? (has ? "added" : "MISSING") : "none on this title"}`);
+    } finally {
+      Application.setState(undefined, "alt_titles_in_synopsis");
+    }
+
+    // Show latest chapter off: subtitles lose the chapter part.
+    Application.setState(false, "show_chapter");
+    try {
+      const after = (await firstItems())[0] as { subtitle?: string; supertitle?: string };
+      const label = (i: { subtitle?: string; supertitle?: string }) =>
+        i.subtitle ?? i.supertitle ?? "";
+      report.push(`chapter off: "${label(target)}" -> "${label(after)}"`);
+    } finally {
+      Application.setState(undefined, "show_chapter");
+    }
+
+    // Update skipping with a fake library.
+    if (extension.processTitlesForUpdates) {
+      const fake = (id: string, status: string, unread: number) => ({
+        mangaId: id,
+        mangaInfo: {
+          status,
+          primaryTitle: id,
+          secondaryTitles: [],
+          synopsis: "",
+          thumbnailUrl: "",
+        },
+        chapterCount: 10,
+        unreadChapterCount: unread,
+        newChapterCount: 0,
+      });
+      const queue = [
+        fake("a", "Completed", 0),
+        fake("b", "Ongoing", 0),
+        fake("c", "On Hold", 0),
+        fake("d", "Ongoing", 6),
+      ];
+      const skipped: string[] = [];
+      Application.setState(["completed", "hiatus"], "update_skip_status");
+      Application.setState("50", "update_skip_unread");
+      try {
+        await extension.processTitlesForUpdates({
+          getQueuedItems: () => queue,
+          setUpdatePriority: async (id: string, p: string) => {
+            if (p === "skip") skipped.push(id);
+          },
+        });
+      } finally {
+        Application.setState(undefined, "update_skip_status");
+        Application.setState(undefined, "update_skip_unread");
+      }
+      expect(skipped, "skipped").to.deep.equal(["a", "c", "d"]);
+      report.push(`updates: skipped ${skipped.join(",")}`);
+    }
+    return report.join(" | ");
+  }) as unknown as () => Promise<void>);
+}

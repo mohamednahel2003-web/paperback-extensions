@@ -5,6 +5,7 @@ import sourceInfo from "../Webtoon/pbconfig.js";
 import {
   registerHomeRowsCheck,
   registerHomeRowsEditCheck,
+  registerDisplayOptionsCheck,
   registerExtraRowsCheck,
   registerGenreRowsCheck,
   registerRowLayoutCheck,
@@ -27,6 +28,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, Webtoon);
   registerGenreRowsCheck(suite, Webtoon as never);
   registerExtraRowsCheck(suite, Webtoon as never);
+  registerDisplayOptionsCheck(suite, Webtoon as never);
   registerHomeRowsEditCheck(suite, Webtoon as never);
 
   await suite.run();

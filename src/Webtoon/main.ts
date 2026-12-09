@@ -17,9 +17,17 @@ import {
   type SearchResultItem,
   type SortingOption,
   type SourceManga,
+  type UpdateManager,
 } from "@paperback/types";
 
-import { applyHomeRows, SourceSettingsForm, styleItems, tagRowItems } from "../shared/settings";
+import {
+  applyHomeRows,
+  SourceSettingsForm,
+  styleItems,
+  tagRowItems,
+  byRelevance,
+  skipFilteredUpdates,
+} from "../shared/settings";
 import { WebtoonAdvancedSearchForm, WebtoonSettingForm } from "./forms";
 import type { SearchMetadata, Language } from "./models";
 import {
@@ -177,6 +185,15 @@ export class WebtoonExtention extends WebtoonInfra implements ExtensionImpl<type
     metadata: Metadata | undefined,
     sortingOption: SortingOption | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
+    const results = await this.searchPage(query, metadata, sortingOption);
+    return { ...results, items: byRelevance(query.title, results.items) };
+  }
+
+  private async searchPage(
+    query: SearchQuery<SearchMetadata>,
+    metadata: Metadata | undefined,
+    sortingOption: SortingOption | undefined,
+  ): Promise<PagedResults<SearchResultItem>> {
     const result: Promise<PagedResults<SearchResultItem>>[] = [];
 
     const searchMetadata = query.metadata ?? { genres: [], languages: [] };
@@ -295,10 +312,17 @@ export class WebtoonExtention extends WebtoonInfra implements ExtensionImpl<type
     return Promise.resolve(applyHomeRows(this.allRows()));
   }
 
+  /** Skips library titles that match the Updates settings (no requests needed). */
+  async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
+    await skipFilteredUpdates(updateManager);
+  }
+
   override async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
+      updates: true,
       rows: this.allRows(),
       ratingLabel: "Show likes",
+      chapterLabel: false,
       extra: [{ title: "Languages & Canvas", form: new WebtoonSettingForm(this) }],
     });
   }
