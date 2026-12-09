@@ -551,12 +551,14 @@ const SKIP_RULES: SkipRule[] = [
     id: "read_below",
     key: SKIP_READ_BELOW_KEY,
     title: "Chapters read",
-    values: [1, 5, 10, 25, 50, 70, 75, 100],
-    label: (n) => (n === 1 ? "None read" : `Under ${n} read`),
-    test: (m, n) =>
-      m.chapterCount !== undefined &&
-      m.unreadChapterCount !== undefined &&
-      m.chapterCount - m.unreadChapterCount < n,
+    values: [1, 5, 10, 20, 25, 50, 70, 75, 100],
+    // "None read" matches only unstarted titles; any other value only started ones (1 to n-1).
+    label: (n) => (n === 1 ? "None read" : `1–${n - 1} read`),
+    test: (m, n) => {
+      if (m.chapterCount === undefined || m.unreadChapterCount === undefined) return false;
+      const read = m.chapterCount - m.unreadChapterCount;
+      return n === 1 ? read === 0 : read >= 1 && read < n;
+    },
   },
 ];
 

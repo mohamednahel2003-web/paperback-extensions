@@ -369,6 +369,7 @@ export function registerDisplayOptionsCheck(
           fake("small-behind", "Ongoing", 40, 30), // 10 read, 75% unread
           fake("done", "Completed", 20, 0),
           fake("hold", "On Hold", 20, 0, 55),
+          fake("unstarted", "Ongoing", 30, 30), // nothing read
         ];
         // 100+ chapters AND 50+ unread linked; status Completed stays on its own.
         const linked = await run(
@@ -402,9 +403,14 @@ export function registerDisplayOptionsCheck(
         const readBelow = await run({ update_skip_read_below: "70" }, queue);
         expect(readBelow, "under 70 read").to.deep.equal(["small-behind", "done", "hold"]);
         const pct = await run({ update_skip_unread_percent: "75" }, queue);
-        expect(pct, "75%+ unread").to.deep.equal(["small-behind"]);
+        expect(pct, "75%+ unread").to.deep.equal(["small-behind", "unstarted"]);
+        // 1-19 read only; unstarted titles need "None read".
+        const under20 = await run({ update_skip_read_below: "20" }, queue);
+        expect(under20, "1-19 read").to.deep.equal(["small-behind"]);
+        const none = await run({ update_skip_read_below: "1" }, queue);
+        expect(none, "none read").to.deep.equal(["unstarted"]);
         report.push(
-          `updates: linked=${linked.join(",")} separate=${separate.join(",")} mixed=${mixed.join(",")} under70=${readBelow.join(",")} 75%=${pct.join(",")}`,
+          `updates: linked=${linked.join(",")} separate=${separate.join(",")} mixed=${mixed.join(",")} under70=${readBelow.join(",")} 75%=${pct.join(",")} 1-19=${under20.join(",")} none=${none.join(",")}`,
         );
       }
     }
