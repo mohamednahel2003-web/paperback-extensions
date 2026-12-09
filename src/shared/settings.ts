@@ -12,6 +12,7 @@
 import {
   ButtonRow,
   DiscoverSectionType,
+  EditSection,
   Form,
   LabelRow,
   NavigationRow,
@@ -259,84 +260,125 @@ export class RowLayoutForm extends Form {
   }
 }
 
-class HomeRowsForm extends Form {
-  constructor(private readonly rows: readonly HomeRow[]) {
+/** Where a Home rows page reads and saves its rows. */
+export type RowListStore = {
+  /** Every row, in the saved order. */
+  rows(): { id: string; title: string }[];
+  isOn(id: string): boolean;
+  setOn(id: string, on: boolean): void;
+  /** Saves the full order (every row id). */
+  setOrder(ids: string[]): void;
+  reset(): void;
+};
+
+/**
+ * Home rows page in the app's editable-list style (as on MangaDot): hold and drag to
+ * reorder, swipe to hide, tap a hidden row to bring it back.
+ */
+export class EditableRowsForm extends Form {
+  constructor(private readonly store: RowListStore) {
     super();
-    this.bindHandlers();
   }
 
-  // Application.Selector needs a named method per row, so handlers are attached
-  // dynamically (and re-attached after a reorder).
-  private bindHandlers(): void {
-    const self = this as unknown as Record<string, unknown>;
-    const current = orderedRows(this.rows);
-    current.forEach((row, i) => {
-      self[`toggle_${i}`] = async (visible: boolean): Promise<void> => {
-        setHidden(row, !visible);
-        Application.invalidateDiscoverSections();
-      };
-      self[`up_${i}`] = async (): Promise<void> => this.move(i, i - 1);
-      self[`down_${i}`] = async (): Promise<void> => this.move(i, i + 1);
-    });
+  private shown() {
+    return this.store.rows().filter((r) => this.store.isOn(r.id));
   }
 
-  private async move(from: number, to: number): Promise<void> {
-    const ids = orderedRows(this.rows).map((r) => r.id);
-    if (to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to]!, ids[from]!];
-    Application.setState(ids, ORDER_KEY);
+  private hiddenRows() {
+    return this.store.rows().filter((r) => !this.store.isOn(r.id));
+  }
+
+  private changed(): void {
     Application.invalidateDiscoverSections();
-    this.bindHandlers();
     this.reloadForm();
+  }
+
+  async rowDidReorder(from: number, to: number): Promise<void> {
+    const shown = this.shown().map((r) => r.id);
+    const [moved] = shown.splice(from, 1);
+    if (moved === undefined) return;
+    shown.splice(to, 0, moved);
+    this.store.setOrder([...shown, ...this.hiddenRows().map((r) => r.id)]);
+    this.changed();
+  }
+
+  async rowDidDelete(index: number): Promise<void> {
+    const row = this.shown()[index];
+    if (row) this.store.setOn(row.id, false);
+    this.changed();
+  }
+
+  async restore(id: string): Promise<void> {
+    // Put it back at the end of the shown rows.
+    const shown = this.shown().map((r) => r.id);
+    const hidden = this.hiddenRows()
+      .map((r) => r.id)
+      .filter((x) => x !== id);
+    this.store.setOn(id, true);
+    this.store.setOrder([...shown, id, ...hidden]);
+    this.changed();
   }
 
   async reset(): Promise<void> {
-    Application.setState(undefined, ORDER_KEY);
-    Application.setState(undefined, HIDDEN_KEY);
-    Application.setState(undefined, SHOWN_KEY);
-    Application.invalidateDiscoverSections();
-    this.bindHandlers();
-    this.reloadForm();
+    this.store.reset();
+    this.changed();
   }
 
   override getSections(): FormSectionElement<unknown>[] {
-    const current = orderedRows(this.rows);
     const selector = (name: string) => Application.Selector(this as never, name as never) as never;
-
-    const orderRows: FormItemElement<unknown>[] = [];
-    current.forEach((row, i) => {
-      orderRows.push(LabelRow(`label_${i}`, { title: `${i + 1}. ${row.title}` }));
-      if (i > 0) {
-        orderRows.push(ButtonRow(`up_${i}`, { title: `↑ Move up`, onSelect: selector(`up_${i}`) }));
-      }
-      if (i < current.length - 1) {
-        orderRows.push(
-          ButtonRow(`down_${i}`, { title: `↓ Move down`, onSelect: selector(`down_${i}`) }),
-        );
-      }
+    const hidden = this.hiddenRows();
+    const self = this as unknown as Record<string, unknown>;
+    hidden.forEach((row, i) => {
+      self[`restore_${i}`] = async (): Promise<void> => this.restore(row.id);
     });
 
     return [
-      Section(
-        {
-          id: "visible",
-          header: "Show on home",
-          footer: "Turn rows on or off. Extra rows (marked +) start off.",
-        },
-        current.map((row, i) =>
-          ToggleRow(`visible_${row.id}`, {
-            title: row.hiddenByDefault ? `+ ${row.title}` : row.title,
-            value: !isHidden(row),
-            onValueChange: selector(`toggle_${i}`),
-          }),
-        ),
-      ),
-      Section({ id: "order", header: "Order" }, orderRows),
+      {
+        ...EditSection("order", {
+          id: "order",
+          header: "Section order",
+          footer: "Long press to reorder, swipe to hide",
+          items: this.shown().map((row) => LabelRow(`row_${row.id}`, { title: row.title })),
+        }),
+        allowDeletion: true,
+        allowReorder: true,
+        onReorder: selector("rowDidReorder"),
+        onDeletion: selector("rowDidDelete"),
+      } as unknown as FormSectionElement<unknown>,
+      ...(hidden.length
+        ? [
+            Section(
+              { id: "hidden", header: "Hidden rows", footer: "Tap to add back" },
+              hidden.map((row, i) =>
+                ButtonRow(`hidden_${row.id}`, {
+                  title: `+ ${row.title}`,
+                  onSelect: selector(`restore_${i}`),
+                }),
+              ),
+            ),
+          ]
+        : []),
       Section("reset", [
         ButtonRow("reset", { title: "Reset rows to default", onSelect: selector("reset") }),
       ]),
     ];
   }
+}
+
+/** The shared store: order, hidden and shown-extra rows in this extension's state. */
+function homeRowsStore(rows: readonly HomeRow[]): RowListStore {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return {
+    rows: () => orderedRows(rows).map((r) => ({ id: r.id, title: r.title })),
+    isOn: (id) => !isHidden(byId.get(id)!),
+    setOn: (id, on) => setHidden(byId.get(id)!, !on),
+    setOrder: (ids) => Application.setState(ids, ORDER_KEY),
+    reset: () => {
+      Application.setState(undefined, ORDER_KEY);
+      Application.setState(undefined, HIDDEN_KEY);
+      Application.setState(undefined, SHOWN_KEY);
+    },
+  };
 }
 
 // ---- Display & search ----
@@ -432,7 +474,7 @@ export class SourceSettingsForm extends Form {
         NavigationRow("home_rows", {
           title: "Home rows",
           subtitle: "Show, hide and reorder",
-          form: new HomeRowsForm(this.opts.rows),
+          form: new EditableRowsForm(homeRowsStore(this.opts.rows)),
         }),
         NavigationRow("row_layouts", {
           title: "Row layouts",

@@ -4,6 +4,7 @@ import { MangaDot } from "../MangaDot/main.js";
 import sourceInfo from "../MangaDot/pbconfig.js";
 import {
   registerHomeRowsCheck,
+  registerHomeRowsEditCheck,
   registerExtraRowsCheck,
   registerGenreRowsCheck,
   registerRowLayoutCheck,
@@ -21,6 +22,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, MangaDot);
   registerGenreRowsCheck(suite, MangaDot as never);
   registerExtraRowsCheck(suite, MangaDot as never);
+  registerHomeRowsEditCheck(suite, MangaDot as never);
 
   await suite.run();
 }

@@ -4,6 +4,7 @@ import { MangaDex } from "../MangaDex/main.js";
 import sourceInfo from "../MangaDex/pbconfig.js";
 import {
   registerHomeRowsCheck,
+  registerHomeRowsEditCheck,
   registerExtraRowsCheck,
   registerGenreRowsCheck,
   registerRowLayoutCheck,
@@ -27,6 +28,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, MangaDex);
   registerGenreRowsCheck(suite, MangaDex as never);
   registerExtraRowsCheck(suite, MangaDex as never);
+  registerHomeRowsEditCheck(suite, MangaDex as never);
 
   await suite.run();
 }

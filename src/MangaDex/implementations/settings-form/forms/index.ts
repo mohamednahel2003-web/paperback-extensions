@@ -10,12 +10,17 @@ import {
   type ListSectionElement,
 } from "@paperback/types";
 
-import { RowLayoutForm } from "../../../../shared/settings";
+import { EditableRowsForm, RowLayoutForm } from "../../../../shared/settings";
 import { enabledDiscoverSections } from "../../discover-section/main";
+import {
+  DEFAULT_SECTION_ORDER,
+  getDiscoverSectionOrder,
+  SECTION_DEFINITIONS,
+  setDiscoverSectionOrder,
+} from "../../shared/state";
 import { resetAllSettings } from "../../shared/state";
 import { resetTagCache } from "../../shared/tags";
 import { ContentSettingsForm } from "./content-settings";
-import { DiscoverSettingsForm } from "./discover-settings";
 import { GroupBlockForm } from "./group-block";
 import { SearchSettingsForm } from "./search-settings";
 import { UpdateFilterSettingsForm } from "./update-filter-settings";
@@ -34,8 +39,22 @@ export class MangaDexSettingsForm extends Form {
         form: new WebsiteSettingsForm(),
       }),
       NavigationRow("discover_settings", {
-        title: "Home",
-        form: new DiscoverSettingsForm(),
+        title: "Home rows",
+        subtitle: "Reorder, or swipe a row to hide it",
+        form: new EditableRowsForm({
+          rows: () =>
+            getDiscoverSectionOrder().map((id) => ({
+              id,
+              title: SECTION_DEFINITIONS.find((d) => d.id === id)?.title ?? id,
+            })),
+          isOn: (id) => SECTION_DEFINITIONS.find((d) => d.id === id)?.getEnabled() ?? false,
+          setOn: (id, on) => SECTION_DEFINITIONS.find((d) => d.id === id)?.setEnabled(on),
+          setOrder: setDiscoverSectionOrder,
+          reset: () => {
+            setDiscoverSectionOrder([...DEFAULT_SECTION_ORDER]);
+            for (const d of SECTION_DEFINITIONS) Application.setState(undefined, `${d.id}_enabled`);
+          },
+        }),
       }),
       NavigationRow("row_layouts", {
         title: "Row layouts",

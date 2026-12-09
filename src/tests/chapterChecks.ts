@@ -187,7 +187,8 @@ export function registerExtraRowsCheck(
       for (const section of form.getSections()) {
         for (const item of (section as { items?: unknown[] }).items ?? []) {
           const row = item as { id?: string; type?: string; form?: Form };
-          if (row.id?.startsWith("visible_")) ids.push(row.id.slice("visible_".length));
+          const m = row.id?.match(/^(?:row|hidden)_(.+)$/);
+          if (m) ids.push(m[1]!);
           if (row.type === "navigationRow" && row.form && depth < 2) visit(row.form, depth + 1);
         }
       }
@@ -213,5 +214,48 @@ export function registerExtraRowsCheck(
       Application.setState(undefined, "home_rows_shown");
     }
     return report.join(" | ") || "no extra rows";
+  }) as unknown as () => Promise<void>);
+}
+
+type EditableRows = Form & {
+  rowDidDelete(i: number): Promise<void>;
+  rowDidReorder(from: number, to: number): Promise<void>;
+  restore(id: string): Promise<void>;
+  reset(): Promise<void>;
+};
+
+/** Hides, restores and drags a row on the Home rows page; the home page must follow. */
+export function registerHomeRowsEditCheck(
+  suite: TestSuite,
+  extension: DiscoverSectionProviding & { getSettingsForm(): Promise<Form> },
+) {
+  suite.test("homeRowsEditing", (async () => {
+    let page: EditableRows | undefined;
+    const find = (form: Form, depth: number) => {
+      for (const section of form.getSections()) {
+        for (const item of (section as { items?: unknown[] }).items ?? []) {
+          const row = item as { type?: string; form?: Form };
+          if (row.type !== "navigationRow" || !row.form) continue;
+          if ("rowDidReorder" in row.form && "restore" in row.form) page = row.form as EditableRows;
+          else if (depth < 2) find(row.form, depth + 1);
+        }
+      }
+    };
+    find(await extension.getSettingsForm(), 0);
+    if (!page) return "no editable Home rows page";
+    const ids = async () => (await extension.getDiscoverSections()).map((s) => s.id);
+    const start = await ids();
+    const first = start[0]!;
+    try {
+      await page.rowDidDelete(0);
+      expect(await ids(), "hidden").to.not.include(first);
+      await page.restore(first);
+      expect((await ids()).at(-1), "restored at end").to.equal(first);
+      await page.rowDidReorder(start.length - 1, 0);
+      expect(await ids(), "dragged back").to.deep.equal(start);
+    } finally {
+      await page.reset();
+    }
+    return `${start.length} rows: hide, restore and drag of "${first}" ok`;
   }) as unknown as () => Promise<void>);
 }
