@@ -2,6 +2,7 @@ import { type TestLogger } from "@paperback/types";
 
 import { Toonily } from "../Toonily/main.js";
 import sourceInfo from "../Toonily/pbconfig.js";
+import { registerSettingsCheck } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -12,6 +13,8 @@ export async function runTests(logger: TestLogger) {
     mangaProviding: false,
     chapterProviding: false,
   });
+
+  registerSettingsCheck(suite, Toonily);
 
   await suite.run();
 }

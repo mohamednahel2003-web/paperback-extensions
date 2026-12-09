@@ -11,6 +11,7 @@ import {
 } from "@paperback/types";
 import { type CheerioAPI } from "cheerio";
 
+import { subtitleWith } from "../shared/settings";
 import { WebtoonSettings } from "./forms";
 import type { Language } from "./models";
 import {
@@ -219,11 +220,13 @@ export abstract class WebtoonParser extends WebtoonSettings {
       elem.children().attr("data-title-unsuitable-for-children") == "true"
         ? ContentRating.MATURE
         : ContentRating.EVERYONE;
+    const likes = elem.find(".view_count").first().text().trim();
     return {
       mangaId: mangaId,
       title: elem.find("strong.title").text(),
       imageUrl: elem.find("img").attr("src") ?? "",
-      subtitle: subtitle,
+      // List pages have no episode numbers, so show likes (if enabled) instead.
+      subtitle: subtitleWith(subtitle, likes ? `♥ ${likes}` : undefined),
       contentRating: contentRating,
     };
   }

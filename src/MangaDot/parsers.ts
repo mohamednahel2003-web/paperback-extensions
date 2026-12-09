@@ -11,6 +11,7 @@ import {
   type SourceManga,
 } from "@paperback/types";
 
+import { showRating } from "../shared/settings";
 import {
   DOMAIN,
   type ChapterListResponse,
@@ -118,7 +119,7 @@ export const latestChapterLabel = (item: MangaSectionItem | MangaData): string =
   const chapter = item.latest_chapter_number ?? (item.chapter_count ? item.chapter_count : null);
   const parts: string[] = [];
   if (chapter != null && chapter !== "") parts.push(`Ch. ${chapter}`);
-  if (item.avg_rating != null) parts.push(`★ ${item.avg_rating}`);
+  if (item.avg_rating != null && showRating()) parts.push(`★ ${item.avg_rating}`);
   return parts.join(" | ");
 };
 

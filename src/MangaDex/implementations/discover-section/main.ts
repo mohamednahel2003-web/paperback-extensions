@@ -42,7 +42,18 @@ import {
   getStatusHiatusEnabled,
   getStatusOngoingEnabled,
 } from "../shared/state";
-import { buildChapterBatchUrl, buildLatestChaptersUrl, buildMangaListUrl } from "../shared/urls";
+import {
+  buildChapterBatchUrl,
+  buildLatestChaptersUrl,
+  buildLatestInLanguagesUrl,
+  buildMangaListUrl,
+} from "../shared/urls";
+
+// Max per page of extra lookups for titles whose newest upload is in another language
+// (MangaDex allows ~5 requests/s, so this keeps home rows quick).
+const MAX_LANGUAGE_FALLBACKS = 8;
+// mangaId -> newest chapter in the user's languages, kept for this app session.
+const languageFallbackCache = new Map<string, ChapterAttributes | null>();
 import {
   MANGA_PAGE_LIMIT,
   chunk,
@@ -97,6 +108,26 @@ async function fetchLatestChapterMap(
       if (chapter?.attributes) map[chapter.id] = chapter.attributes;
     }
   }
+
+  // Titles whose newest upload is in another language: look up the newest chapter in
+  // the user's languages instead, and file it under the same id so the list shows it.
+  const missing = mangaItems
+    .filter((m) => m?.attributes?.latestUploadedChapter && !map[m.attributes.latestUploadedChapter])
+    .slice(0, MAX_LANGUAGE_FALLBACKS);
+  await Promise.allSettled(
+    missing.map(async (manga) => {
+      let attributes = languageFallbackCache.get(manga.id);
+      if (attributes === undefined) {
+        const res = await fetchJSON<ChapterResponse>({
+          url: buildLatestInLanguagesUrl(manga.id, getLanguages(), getRatings()).toString(),
+          method: "GET",
+        });
+        attributes = res.data?.[0]?.attributes ?? null;
+        languageFallbackCache.set(manga.id, attributes);
+      }
+      if (attributes) map[manga.attributes!.latestUploadedChapter!] = attributes;
+    }),
+  );
   return Object.keys(map).length ? map : undefined;
 }
 

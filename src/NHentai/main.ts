@@ -30,6 +30,7 @@ import {
   type Tag,
 } from "@paperback/types";
 
+import { applyHomeRows, compactNumber, SourceSettingsForm, subtitleWith } from "../shared/settings";
 import type pbconfig from "./pbconfig";
 import {
   getExtraArgs,
@@ -76,6 +77,7 @@ interface NHListItem {
   english_title: string;
   japanese_title: string | null;
   num_pages?: number;
+  num_favorites?: number;
 }
 
 interface NHSearchResponse {
@@ -165,12 +167,30 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async getSettingsForm(): Promise<Form> {
-    return new NHentaiSettingsForm();
+    return new SourceSettingsForm({
+      rows: this.allRows(),
+      ratingLabel: "Show favourites",
+      extra: [{ title: "Language & search", form: new NHentaiSettingsForm() }],
+    });
+  }
+
+  /** "107 pages | ♥ 21.9K" (favourites only if enabled in settings). */
+  private listSubtitle(g: { num_pages?: number; num_favorites?: number }): string | undefined {
+    return (
+      subtitleWith(
+        g.num_pages ? `${g.num_pages} pages` : undefined,
+        g.num_favorites ? `♥ ${compactNumber(g.num_favorites)}` : undefined,
+      ) || undefined
+    );
   }
 
   // ---- Discover ----
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return applyHomeRows(this.allRows());
+  }
+
+  private allRows(): DiscoverSection[] {
     return [
       { id: "popular-today", title: "Popular Today", type: DiscoverSectionType.featured },
       { id: "date", title: "New Uploads", type: DiscoverSectionType.simpleCarousel },
@@ -198,7 +218,7 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
         contentRating: ContentRating.ADULT,
       };
       // Galleries are always a single chapter, so show the page count instead.
-      const pages = g.num_pages ? `${g.num_pages} pages` : undefined;
+      const pages = this.listSubtitle(g);
       return section.type === DiscoverSectionType.featured
         ? { ...base, type: "featuredCarouselItem", supertitle: pages }
         : { ...base, type: "simpleCarouselItem", subtitle: pages };
@@ -243,7 +263,7 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
             mangaId: String(g.id),
             imageUrl: this.coverUrl(g),
             title: g.title.pretty || g.title.english,
-            subtitle: `${g.num_pages} pages`,
+            subtitle: this.listSubtitle(g),
             contentRating: ContentRating.ADULT,
           },
         ],
@@ -262,7 +282,7 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
         mangaId: String(g.id),
         imageUrl: `${THUMB_SERVER}/${g.thumbnail.replace(/^\/+/, "")}`,
         title: this.listTitle(g),
-        subtitle: g.num_pages ? `${g.num_pages} pages` : undefined,
+        subtitle: this.listSubtitle(g),
         contentRating: ContentRating.ADULT,
       })),
       metadata: this.next(page, data),

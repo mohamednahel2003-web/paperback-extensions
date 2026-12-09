@@ -11,6 +11,7 @@ import {
   type DiscoverSection,
   type DiscoverSectionItem,
   type ExtensionImpl,
+  type Form,
   type PagedResults,
   type Request,
   type SearchQuery,
@@ -20,6 +21,12 @@ import {
   type Tag,
 } from "@paperback/types";
 
+import {
+  applyHomeRows,
+  SourceSettingsForm,
+  subtitleWith,
+  withDefaultSort,
+} from "../shared/settings";
 import { AsuraSearchForm } from "./forms";
 import {
   API,
@@ -85,6 +92,18 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Discover ----
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return applyHomeRows(this.allRows());
+  }
+
+  async getSettingsForm(): Promise<Form> {
+    return new SourceSettingsForm({
+      rows: this.allRows(),
+      ratingLabel: "Show rating",
+      sorting: SORTING_OPTIONS,
+    });
+  }
+
+  private allRows(): DiscoverSection[] {
     return [
       { id: "trending", title: "Trending", type: DiscoverSectionType.featured },
       { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
@@ -116,8 +135,10 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
             : "simpleCarouselItem";
       return {
         items: res.data.map((item) => {
-          const chapter =
-            item.latest_chapter_number != null ? `Chapter ${item.latest_chapter_number}` : "";
+          const chapter = subtitleWith(
+            item.latest_chapter_number != null ? `Chapter ${item.latest_chapter_number}` : "",
+            this.ratingLabel(item.rating),
+          );
           const base = {
             mangaId: item.slug,
             imageUrl: item.cover_url,
@@ -164,7 +185,10 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
           chapterId: String(chapter?.number ?? ""),
           imageUrl: item.cover,
           title: Application.decodeHTMLEntities(item.title),
-          subtitle: chapter ? `Chapter ${chapter.number}` : "",
+          subtitle: subtitleWith(
+            chapter ? `Chapter ${chapter.number}` : "",
+            this.ratingLabel(item.rating),
+          ),
           publishDate: chapter?.published_at ? new Date(chapter.published_at) : undefined,
         };
       }),
@@ -175,7 +199,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Search ----
 
   async getSortingOptions(): Promise<SortingOption[]> {
-    return SORTING_OPTIONS;
+    return withDefaultSort(SORTING_OPTIONS);
   }
 
   async getAdvancedSearchForm(query: SearchQuery<AsuraSearchMetadata>): Promise<AsuraSearchForm> {
@@ -217,8 +241,11 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Manga ----
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
-    const res = await fetchJSON<{ series?: ApiSeriesDetail }>(`${API}/series/${mangaId}`);
-    const s = res.series;
+    // The API answers either { series } or { data: { series } } depending on the title.
+    const res = await fetchJSON<{ series?: ApiSeriesDetail; data?: { series?: ApiSeriesDetail } }>(
+      `${API}/series/${mangaId}`,
+    );
+    const s = res.series ?? res.data?.series;
     if (!s) throw new Error(`AsuraScans: could not load details for ${mangaId}`);
 
     const titles = [...new Set((s.alt_titles ?? []).map((t) => t.trim()).filter(Boolean))].filter(
@@ -329,7 +356,14 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
 
   private latestChapterLabel(item: ApiSeriesItem): string {
     const latest = item.latest_chapters?.[0];
-    return latest ? `Chapter ${latest.number}${latest.is_premium ? " 🔒" : ""}` : "";
+    return subtitleWith(
+      latest ? `Chapter ${latest.number}${latest.is_premium ? " 🔒" : ""}` : "",
+      this.ratingLabel(item.rating),
+    );
+  }
+
+  private ratingLabel(rating: number | undefined): string | undefined {
+    return rating ? `★ ${rating.toFixed(1)}` : undefined;
   }
 
   private parseStatus(status: string | undefined): string {

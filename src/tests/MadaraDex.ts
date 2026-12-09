@@ -6,6 +6,7 @@ import {
   registerChapterListChecks,
   registerDiscoverCheck,
   registerHomeRowsCheck,
+  registerSettingsCheck,
 } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
@@ -19,6 +20,8 @@ export async function runTests(logger: TestLogger) {
   registerDiscoverCheck(suite, MadaraDex, "latest");
 
   registerHomeRowsCheck(suite, MadaraDex);
+
+  registerSettingsCheck(suite, MadaraDex);
 
   await suite.run();
 }

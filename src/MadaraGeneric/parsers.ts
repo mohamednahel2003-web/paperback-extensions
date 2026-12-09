@@ -15,6 +15,7 @@ import {
 import type { Cheerio, CheerioAPI } from "cheerio";
 import type { Element } from "domhandler"; // Import Element from domhandler
 
+import { subtitleWith } from "../shared/settings";
 import { getUseHQThumbnails, getUsePostIds } from "./forms";
 import type { MadaraGeneric } from "./main";
 import { decryptData, extractVariableValues } from "./utils";
@@ -256,7 +257,11 @@ export class MadaraParser {
 
       const slug = this.idCleaner($("a", $("h3.h5", obj)).attr("href") ?? "");
       const postId = $("div", obj).attr("data-post-id") ?? "";
-      const subtitle = $("span.font-meta.chapter", obj).first().text().trim();
+      const score = $("span.score, .post-total-rating .score", obj).first().text().trim();
+      const subtitle = subtitleWith(
+        $("span.font-meta.chapter", obj).first().text().trim(),
+        /\d/.test(score) ? `⭐${score}` : undefined,
+      );
 
       if (isNaN(Number(postId)) || !title) {
         continue;
@@ -357,7 +362,7 @@ export class MadaraParser {
         image: image,
         title: Application.decodeHTMLEntities(title),
         subtitle: Application.decodeHTMLEntities(
-          [subtitle, rating ? `⭐${rating}` : ""].filter(Boolean).join(" | "),
+          subtitleWith(subtitle, /\d/.test(rating) ? `⭐${rating}` : undefined),
         ),
       });
     }

@@ -13,6 +13,8 @@ export type CardItem = {
   subtitle: string;
   latestChapterId?: string;
   latestChapterDate?: Date;
+  /** "★ 4.5" if rated, else "👁 150K" views. */
+  rating?: string;
 };
 
 type LocalContext = {
@@ -61,6 +63,8 @@ export function parseCards($: CheerioAPI): CardItem[] {
     const count = $(".mdxr-card-count", card).first().text().trim();
     const latestLink = $("a.mdxr-chapter-button", card).first();
     const releaseAt = Number($("time[data-release-at]", latestLink).attr("data-release-at"));
+    const score = $(".mdxr-card-rating", card).first().text().trim();
+    const views = $(".mdxr-card-views span:not(.screen-reader-text)", card).first().text().trim();
 
     items.push({
       mangaId,
@@ -69,6 +73,7 @@ export function parseCards($: CheerioAPI): CardItem[] {
       subtitle: latest || count,
       latestChapterId: chapterSlugFromUrl(latestLink.attr("href")) || undefined,
       latestChapterDate: releaseAt > 0 ? new Date(releaseAt * 1000) : undefined,
+      rating: /\d/.test(score) ? `★ ${score}` : views ? `👁 ${views}` : undefined,
     });
   }
   return items;

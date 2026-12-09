@@ -37,6 +37,7 @@ export interface ApiSeriesItem {
   title: string;
   cover: string;
   latest_chapters?: { number: number; is_premium?: boolean; published_at?: string }[];
+  rating?: number;
 }
 
 export interface ApiTrendingItem {
@@ -45,6 +46,7 @@ export interface ApiTrendingItem {
   title: string;
   cover_url: string;
   latest_chapter_number?: number;
+  rating?: number;
 }
 
 export interface ApiSeriesDetail {

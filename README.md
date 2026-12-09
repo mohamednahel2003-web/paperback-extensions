@@ -24,6 +24,10 @@ https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
 
 ## Notes
 
+- **Settings (every source)**: _Home rows_ lets you show, hide and reorder the rows on the
+  source's home page. _Display & search_ toggles the rating (Webtoon: likes, nhentai:
+  favourites) next to the latest chapter, and sets the default search sort. Source-specific
+  options (languages, Canvas, Madara advanced) are on their own page.
 - **Home rows**: every source except Webtoon shows the latest chapter on its home rows
   (nhentai shows the page count). Asura, MadaraDex, MangaDot, MangaDex, Toonily and
   ToonGod also have Ongoing, Completed and On Hiatus rows.

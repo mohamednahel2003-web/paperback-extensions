@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-expressions */
 import type {
+  Form,
   Chapter,
   ChapterProviding,
   DiscoverSectionProviding,
@@ -83,5 +84,29 @@ export function registerHomeRowsCheck(suite: TestSuite, extension: DiscoverSecti
       report.push(`${section.id} (${items.length}): ${sample.join(" ; ")}`);
     }
     return report.join("\n");
+  }) as unknown as () => Promise<void>);
+}
+
+/** Opens the settings page and every page it links to, so a broken form fails here. */
+export function registerSettingsCheck(
+  suite: TestSuite,
+  extension: { getSettingsForm(): Promise<Form> },
+) {
+  suite.test("settingsForm", (async () => {
+    const titles: string[] = [];
+    const visit = (form: Form, depth: number) => {
+      for (const section of form.getSections()) {
+        const items = (section as { items?: unknown[] }).items ?? [];
+        for (const item of items) {
+          const row = item as { type?: string; title?: string; form?: Form };
+          if (row.type === "navigationRow" && row.form && depth < 3) {
+            titles.push(row.title ?? "?");
+            visit(row.form, depth + 1);
+          }
+        }
+      }
+    };
+    visit(await extension.getSettingsForm(), 0);
+    return `pages: ${titles.join(", ")}`;
   }) as unknown as () => Promise<void>);
 }

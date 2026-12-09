@@ -13,6 +13,7 @@ import {
   type DiscoverSection,
   type DiscoverSectionItem,
   type ExtensionImpl,
+  type Form,
   type PagedResults,
   type Request,
   type Response,
@@ -22,6 +23,7 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
+import { applyHomeRows, SourceSettingsForm } from "../shared/settings";
 import { DOMAIN, hasNextPage, parseCards, parseChapters, parseMangaDetails } from "./parsers";
 import type pbconfig from "./pbconfig";
 
@@ -104,8 +106,16 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
 
   // ---- Discover ----
 
-  async getDiscoverSections(): Promise<DiscoverSection[]> {
+  private allRows(): DiscoverSection[] {
     return [{ id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates }];
+  }
+
+  async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return applyHomeRows(this.allRows());
+  }
+
+  async getSettingsForm(): Promise<Form> {
+    return new SourceSettingsForm({ rows: this.allRows(), ratingLabel: "Show rating" });
   }
 
   async getDiscoverSectionItems(

@@ -4,6 +4,8 @@
 import { ContentRating, type Chapter, type SourceManga, type Tag } from "@paperback/types";
 import type { CheerioAPI } from "cheerio";
 
+import { subtitleWith } from "../shared/settings";
+
 export const DOMAIN = "https://manhwa-raw.com";
 
 export type CardItem = {
@@ -52,12 +54,16 @@ export function parseCards($: CheerioAPI): CardItem[] {
       absolute(img.attr("data-url"));
 
     const chapterLink = $(".chapter-item a, span.chapter a", card).first();
+    const score = $("span.score, .post-total-rating .score", card).first().text().trim();
 
     items.push({
       mangaId,
       title: Application.decodeHTMLEntities(link.text().trim()),
       imageUrl: encodeURI(decodeURI(imageUrl)),
-      subtitle: chapterLink.text().trim(),
+      subtitle: subtitleWith(
+        chapterLink.text().trim(),
+        /\d/.test(score) ? `⭐${score}` : undefined,
+      ),
       latestChapterId: chapterSlugFromUrl(chapterLink.attr("href")) || undefined,
     });
   }

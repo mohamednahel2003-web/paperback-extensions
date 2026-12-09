@@ -2,7 +2,7 @@ import { type TestLogger } from "@paperback/types";
 
 import { Webtoon } from "../Webtoon/main.js";
 import sourceInfo from "../Webtoon/pbconfig.js";
-import { registerHomeRowsCheck } from "./chapterChecks.js";
+import { registerHomeRowsCheck, registerSettingsCheck } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -15,6 +15,8 @@ export async function runTests(logger: TestLogger) {
   });
 
   registerHomeRowsCheck(suite, Webtoon);
+
+  registerSettingsCheck(suite, Webtoon);
 
   await suite.run();
 }

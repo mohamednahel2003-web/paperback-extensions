@@ -82,6 +82,23 @@ export function buildMangaByIdUrl(mangaId: string, includes?: readonly string[])
   return url;
 }
 
+// /manga/{id}/feed?limit=1: the newest readable chapter in the given languages.
+export function buildLatestInLanguagesUrl(
+  mangaId: string,
+  languages: readonly string[],
+  ratings: readonly string[],
+): URL {
+  return new URL(MANGADEX_API)
+    .addPathComponent("manga")
+    .addPathComponent(mangaId)
+    .addPathComponent("feed")
+    .setQueryItem("limit", "1")
+    .setQueryItem("order[readableAt]", "desc")
+    .setQueryItem("translatedLanguage[]", languages as string[])
+    .setQueryItem("contentRating[]", ratings as string[])
+    .setQueryItem("includeFutureUpdates", "0");
+}
+
 // /manga/{id}/feed
 
 export interface MangaFeedUrlOptions {

@@ -15,6 +15,7 @@ import {
   ToggleRow,
 } from "@paperback/types";
 
+import { showRating } from "../../shared/settings";
 import { ADULT_FILTER, discoverySections, ORIGIN } from "../models";
 import type { MangaDotApi } from "../network";
 import {
@@ -140,9 +141,15 @@ export class SettingsForm extends Form {
               "handleMultipageStatusChange",
             ),
           }),
+          ToggleRow("show_rating", {
+            title: "Show rating",
+            subtitle: "Shown next to the latest chapter on home rows and in search",
+            value: showRating(),
+            onValueChange: Application.Selector(this as SettingsForm, "handleShowRatingChange"),
+          }),
           NavigationRow("sectionOrder", {
-            title: "Sections Order",
-            subtitle: "Sections Order",
+            title: "Home rows",
+            subtitle: "Reorder, or swipe a row to hide it",
             form: new EditableListTestForm(),
           }),
         ],
@@ -224,6 +231,11 @@ export class SettingsForm extends Form {
       value = [""];
     }
     await this.updateValue(value, "content_type");
+  }
+
+  async handleShowRatingChange(value: boolean): Promise<void> {
+    Application.setState(value, "show_rating");
+    Application.invalidateDiscoverSections();
   }
 
   async handleRangeTypeStatusChange(value: boolean): Promise<void> {

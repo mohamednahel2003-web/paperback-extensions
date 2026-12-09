@@ -10,6 +10,7 @@ import {
   type DiscoverSection,
   type DiscoverSectionItem,
   type ExtensionImpl,
+  type Form,
   type Metadata,
   type PagedResults,
   type SearchQuery,
@@ -18,7 +19,8 @@ import {
   type SourceManga,
 } from "@paperback/types";
 
-import { WebtoonAdvancedSearchForm } from "./forms";
+import { applyHomeRows, SourceSettingsForm } from "../shared/settings";
+import { WebtoonAdvancedSearchForm, WebtoonSettingForm } from "./forms";
 import type { SearchMetadata, Language } from "./models";
 import {
   BASE_URL,
@@ -253,12 +255,24 @@ export class WebtoonExtention extends WebtoonInfra implements ExtensionImpl<type
     };
   }
 
-  getDiscoverSections(): Promise<DiscoverSection[]> {
+  allRows(): DiscoverSection[] {
     const result: DiscoverSection[] = [];
     this.languages.forEach((language) => {
       result.push(...this.getLanguageDiscoverSections(language));
     });
-    return Promise.resolve(result);
+    return result;
+  }
+
+  getDiscoverSections(): Promise<DiscoverSection[]> {
+    return Promise.resolve(applyHomeRows(this.allRows()));
+  }
+
+  override async getSettingsForm(): Promise<Form> {
+    return new SourceSettingsForm({
+      rows: this.allRows(),
+      ratingLabel: "Show likes",
+      extra: [{ title: "Languages & Canvas", form: new WebtoonSettingForm(this) }],
+    });
   }
 
   getLanguageDiscoverSections(language: Language): DiscoverSection[] {

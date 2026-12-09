@@ -7,6 +7,7 @@ import {
   registerChapterListChecks,
   registerDiscoverCheck,
   registerHomeRowsCheck,
+  registerSettingsCheck,
 } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
@@ -27,6 +28,8 @@ export async function runTests(logger: TestLogger) {
   }) as unknown as () => Promise<void>);
 
   registerHomeRowsCheck(suite, AsuraScans);
+
+  registerSettingsCheck(suite, AsuraScans);
 
   await suite.run();
 }

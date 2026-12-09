@@ -25,6 +25,7 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
+import { applyHomeRows, SourceSettingsForm, withDefaultSort } from "../shared/settings";
 import type { basePbConfig } from "./config";
 import { getUsePostIds, MadaraSearchForm, MadaraSettings } from "./forms";
 import { SORTING_OPTIONS, STATUS_SECTIONS, type MadaraSearchMetadata } from "./models";
@@ -203,7 +204,12 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   }
 
   async getSettingsForm(): Promise<Form> {
-    return new MadaraSettings(this.name, this.domain);
+    return new SourceSettingsForm({
+      rows: this.allRows(),
+      ratingLabel: "Show rating",
+      sorting: SORTING_OPTIONS,
+      extra: [{ title: "Advanced", form: new MadaraSettings(this.name, this.domain) }],
+    });
   }
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
@@ -308,6 +314,10 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return applyHomeRows(this.allRows());
+  }
+
+  allRows(): DiscoverSection[] {
     return [
       {
         id: "new_series",
@@ -419,7 +429,7 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   }
 
   async getSortingOptions(): Promise<SortingOption[]> {
-    return SORTING_OPTIONS;
+    return withDefaultSort(SORTING_OPTIONS);
   }
 
   async getSearchResults(

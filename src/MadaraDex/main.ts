@@ -13,6 +13,7 @@ import {
   type DiscoverSection,
   type DiscoverSectionItem,
   type ExtensionImpl,
+  type Form,
   type PagedResults,
   type Request,
   type Response,
@@ -24,6 +25,12 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
+import {
+  applyHomeRows,
+  SourceSettingsForm,
+  subtitleWith,
+  withDefaultSort,
+} from "../shared/settings";
 import { MadaraDexSearchForm, type MadaraDexSearchMetadata } from "./forms";
 import {
   DOMAIN,
@@ -104,6 +111,18 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Discover ----
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return applyHomeRows(this.allRows());
+  }
+
+  async getSettingsForm(): Promise<Form> {
+    return new SourceSettingsForm({
+      rows: this.allRows(),
+      ratingLabel: "Show rating / views",
+      sorting: SORTING_OPTIONS,
+    });
+  }
+
+  private allRows(): DiscoverSection[] {
     return [
       { id: "popular_day", title: "Popular Today", type: DiscoverSectionType.featured },
       { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
@@ -126,7 +145,10 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
       ? { order: "latest", status: section.id.slice("status_".length) }
       : { order: section.id };
     const $ = await this.load(this.indexUrl(page, params));
-    const cards = parseCards($);
+    const cards = parseCards($).map((c) => ({
+      ...c,
+      subtitle: subtitleWith(c.subtitle, c.rating),
+    }));
 
     const items: DiscoverSectionItem[] = cards.map((c) => {
       if (section.type === DiscoverSectionType.chapterUpdates && c.latestChapterId) {
@@ -167,7 +189,7 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Search ----
 
   async getSortingOptions(): Promise<SortingOption[]> {
-    return SORTING_OPTIONS;
+    return withDefaultSort(SORTING_OPTIONS);
   }
 
   async getAdvancedSearchForm(
@@ -200,7 +222,7 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
         mangaId: c.mangaId,
         imageUrl: c.imageUrl,
         title: c.title,
-        subtitle: c.subtitle,
+        subtitle: subtitleWith(c.subtitle, c.rating),
       })),
       metadata: hasNextPage($) ? { page: page + 1 } : undefined,
     };
