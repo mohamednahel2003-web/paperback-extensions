@@ -44,7 +44,9 @@ const SKIP_STATUS_KEY = "update_skip_status";
 const SKIP_UNREAD_KEY = "update_skip_unread_count";
 const SKIP_NEW_KEY = "update_skip_new_count";
 const SKIP_TOTAL_KEY = "update_skip_total_count";
-const SKIP_MATCH_KEY = "update_skip_match";
+const SKIP_UNREAD_PCT_KEY = "update_skip_unread_percent";
+const SKIP_READ_BELOW_KEY = "update_skip_read_below";
+const SKIP_LINKED_KEY = "update_skip_linked";
 const SKIP_READ_KEY = "update_skip_read";
 const SKIP_UNREAD_ONE_KEY = "update_skip_unread_galleries";
 
@@ -490,23 +492,81 @@ const SKIP_STATUSES = [
   { id: "ongoing", title: "Ongoing" },
 ];
 
-const countItems = (counts: number[], noun: string) => [
-  { id: "0", title: "Off" },
-  ...counts.map((n) => ({ id: String(n), title: `${n}+ ${noun}` })),
-];
-const UNREAD_COUNTS = countItems([1, 5, 10, 25, 50, 100, 200], "unread");
-const NEW_COUNTS = countItems([1, 5, 10, 25, 50, 100, 200], "new");
-const TOTAL_COUNTS = countItems([50, 100, 200, 300, 500, 1000], "chapters");
+const COUNTS = [1, 5, 10, 25, 50, 75, 100, 200];
 
 function readCount(key: string): number {
   const value = Number(Application.getState(key) as string | undefined);
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** One chapter-based skip rule (status is separate and always on its own). */
+type SkipRule = {
+  id: string;
+  key: string;
+  title: string;
+  values: number[];
+  /** "100+ chapters", "under 70 read", ... */
+  label: (n: number) => string;
+  /** Whether a title meets the rule at threshold n; false when the app doesn't know. */
+  test: (m: SourceManga, n: number) => boolean;
+};
+
+const SKIP_RULES: SkipRule[] = [
+  {
+    id: "total",
+    key: SKIP_TOTAL_KEY,
+    title: "Total chapters",
+    values: [50, 75, 100, 200, 300, 500, 1000],
+    label: (n) => `${n}+ chapters`,
+    test: (m, n) => (m.chapterCount ?? -1) >= n,
+  },
+  {
+    id: "unread",
+    key: SKIP_UNREAD_KEY,
+    title: "Unread chapters",
+    values: COUNTS,
+    label: (n) => `${n}+ unread`,
+    test: (m, n) => (m.unreadChapterCount ?? -1) >= n,
+  },
+  {
+    id: "unread_pct",
+    key: SKIP_UNREAD_PCT_KEY,
+    title: "Unread share",
+    values: [25, 50, 75, 100],
+    label: (n) => (n === 100 ? "All unread" : `${n}%+ unread`),
+    test: (m, n) =>
+      !!m.chapterCount &&
+      m.unreadChapterCount !== undefined &&
+      (m.unreadChapterCount / m.chapterCount) * 100 >= n,
+  },
+  {
+    id: "new",
+    key: SKIP_NEW_KEY,
+    title: "New chapters",
+    values: COUNTS,
+    label: (n) => `${n}+ new`,
+    test: (m, n) => (m.newChapterCount ?? -1) >= n,
+  },
+  {
+    id: "read_below",
+    key: SKIP_READ_BELOW_KEY,
+    title: "Chapters read",
+    values: [1, 5, 10, 25, 50, 70, 75, 100],
+    label: (n) => (n === 1 ? "None read" : `Under ${n} read`),
+    test: (m, n) =>
+      m.chapterCount !== undefined &&
+      m.unreadChapterCount !== undefined &&
+      m.chapterCount - m.unreadChapterCount < n,
+  },
+];
+
 /** How a source's library titles are filtered: by chapter counts, or read/unread (nhentai). */
 export type UpdatesMode = "chapters" | "galleries";
 
-/** Why a library title would be skipped when checking for updates, or undefined. */
+/**
+ * Why a library title would be skipped when checking for updates, or undefined.
+ * Status and every unlinked rule skip on their own; linked rules skip only together.
+ */
 export function updateSkipReason(
   manga: SourceManga,
   mode: UpdatesMode = "chapters",
@@ -520,27 +580,17 @@ export function updateSkipReason(
     return undefined;
   }
 
-  // Each chosen setting is one condition; "any" skips on one match, "all" needs every one.
-  const conditions: [string, boolean][] = [];
   const statuses = readStringArray(SKIP_STATUS_KEY);
-  if (statuses.length) {
-    conditions.push(["status", statuses.includes(statusGroup(manga.mangaInfo?.status))]);
-  }
-  const counts: [string, string, number | undefined][] = [
-    ["unread", SKIP_UNREAD_KEY, manga.unreadChapterCount],
-    ["new", SKIP_NEW_KEY, manga.newChapterCount],
-    ["total", SKIP_TOTAL_KEY, manga.chapterCount],
-  ];
-  for (const [name, key, value] of counts) {
-    const min = readCount(key);
-    if (min) conditions.push([name, value !== undefined && value >= min]);
-  }
-  if (!conditions.length) return undefined;
+  if (statuses.includes(statusGroup(manga.mangaInfo?.status))) return "status";
 
-  const matched = conditions.filter(([, hit]) => hit).map(([name]) => name);
-  const all = Application.getState(SKIP_MATCH_KEY) === "all";
-  if (all ? matched.length === conditions.length : matched.length > 0) {
-    return matched.join("+");
+  const linked = new Set(readStringArray(SKIP_LINKED_KEY));
+  const active = SKIP_RULES.map((rule) => ({ rule, n: readCount(rule.key) })).filter((x) => x.n);
+  for (const { rule, n } of active) {
+    if (!linked.has(rule.id) && rule.test(manga, n)) return rule.id;
+  }
+  const group = active.filter(({ rule }) => linked.has(rule.id));
+  if (group.length && group.every(({ rule, n }) => rule.test(manga, n))) {
+    return group.map(({ rule }) => rule.id).join("+");
   }
   return undefined;
 }
@@ -563,6 +613,18 @@ export async function skipFilteredUpdates(
 class UpdatesForm extends Form {
   constructor(private readonly mode: UpdatesMode) {
     super();
+    const self = this as unknown as Record<string, unknown>;
+    for (const rule of SKIP_RULES) {
+      self[`set_${rule.id}`] = async (value: string[]): Promise<void> => {
+        this.save(rule.key, value[0] ?? "0");
+      };
+      self[`link_${rule.id}`] = async (on: boolean): Promise<void> => {
+        const linked = new Set(readStringArray(SKIP_LINKED_KEY));
+        if (on) linked.add(rule.id);
+        else linked.delete(rule.id);
+        this.save(SKIP_LINKED_KEY, [...linked]);
+      };
+    }
   }
 
   private save(key: string, value: unknown): void {
@@ -572,18 +634,6 @@ class UpdatesForm extends Form {
   async setStatuses(value: string[]): Promise<void> {
     this.save(SKIP_STATUS_KEY, value);
   }
-  async setUnread(value: string[]): Promise<void> {
-    this.save(SKIP_UNREAD_KEY, value[0] ?? "0");
-  }
-  async setNew(value: string[]): Promise<void> {
-    this.save(SKIP_NEW_KEY, value[0] ?? "0");
-  }
-  async setTotal(value: string[]): Promise<void> {
-    this.save(SKIP_TOTAL_KEY, value[0] ?? "0");
-  }
-  async setMatchAll(value: boolean): Promise<void> {
-    this.save(SKIP_MATCH_KEY, value ? "all" : "any");
-  }
   async setSkipRead(value: boolean): Promise<void> {
     this.save(SKIP_READ_KEY, value);
   }
@@ -591,27 +641,8 @@ class UpdatesForm extends Form {
     this.save(SKIP_UNREAD_ONE_KEY, value);
   }
 
-  private countRow(
-    id: string,
-    title: string,
-    key: string,
-    items: { id: string; title: string }[],
-    handler: string,
-  ) {
-    const current = String(readCount(key));
-    return SelectRow(id, {
-      title,
-      subtitle: items.find((i) => i.id === current)?.title ?? "Off",
-      layout: "list",
-      value: [current],
-      items,
-      minItemCount: 1,
-      maxItemCount: 1,
-      onValueChange: Application.Selector(this as never, handler as never) as never,
-    });
-  }
-
   override getSections(): FormSectionElement<unknown>[] {
+    const selector = (name: string) => Application.Selector(this as never, name as never) as never;
     const footer =
       "Skipped titles aren't checked for new chapters, which makes library updates faster. Opening a title still loads its chapters.";
 
@@ -633,9 +664,15 @@ class UpdatesForm extends Form {
     }
 
     const statuses = readStringArray(SKIP_STATUS_KEY);
-    const all = Application.getState(SKIP_MATCH_KEY) === "all";
+    const linked = new Set(readStringArray(SKIP_LINKED_KEY));
+    const active = SKIP_RULES.filter((rule) => readCount(rule.key));
+    const groupLabel = active
+      .filter((r) => linked.has(r.id))
+      .map((r) => r.label(readCount(r.key)))
+      .join(" and ");
+
     return [
-      Section({ id: "skip", header: "Skip when checking for updates", footer }, [
+      Section({ id: "status", header: "Skip by status", footer: "Always on its own." }, [
         SelectRow("skip_status", {
           title: "Status",
           subtitle: statuses.length
@@ -650,31 +687,50 @@ class UpdatesForm extends Form {
           maxItemCount: SKIP_STATUSES.length,
           onValueChange: Application.Selector(this as UpdatesForm, "setStatuses"),
         }),
-        this.countRow("skip_total", "Total chapters", SKIP_TOTAL_KEY, TOTAL_COUNTS, "setTotal"),
-        this.countRow(
-          "skip_unread",
-          "Unread chapters",
-          SKIP_UNREAD_KEY,
-          UNREAD_COUNTS,
-          "setUnread",
-        ),
-        this.countRow("skip_new", "New chapters", SKIP_NEW_KEY, NEW_COUNTS, "setNew"),
       ]),
       Section(
         {
-          id: "match",
-          footer: all
-            ? "A title is skipped only when it matches every setting that's on, e.g. 100+ chapters and 50+ unread."
-            : "A title is skipped when it matches any one setting that's on.",
+          id: "rules",
+          header: "Skip by chapters",
+          footer,
         },
-        [
-          ToggleRow("match_all", {
-            title: "Must match all settings",
-            value: all,
-            onValueChange: Application.Selector(this as UpdatesForm, "setMatchAll"),
-          }),
-        ],
+        SKIP_RULES.map((rule) => {
+          const current = readCount(rule.key);
+          return SelectRow(`skip_${rule.id}`, {
+            title: rule.title,
+            subtitle: current ? rule.label(current) : "Off",
+            layout: "list",
+            value: [String(current)],
+            items: [
+              { id: "0", title: "Off" },
+              ...rule.values.map((n) => ({ id: String(n), title: rule.label(n) })),
+            ],
+            minItemCount: 1,
+            maxItemCount: 1,
+            onValueChange: selector(`set_${rule.id}`),
+          });
+        }),
       ),
+      ...(active.length >= 2
+        ? [
+            Section(
+              {
+                id: "linked",
+                header: "Must match together",
+                footer: groupLabel
+                  ? `Linked settings skip a title only when all of them match: ${groupLabel}. The rest still skip on their own.`
+                  : "Turn on two or more to skip only titles that match all of them, e.g. 100+ chapters and 50+ unread. Settings left off here skip on their own.",
+              },
+              active.map((rule) =>
+                ToggleRow(`link_${rule.id}`, {
+                  title: `${rule.title}: ${rule.label(readCount(rule.key))}`,
+                  value: linked.has(rule.id),
+                  onValueChange: selector(`link_${rule.id}`),
+                }),
+              ),
+            ),
+          ]
+        : []),
     ];
   }
 }

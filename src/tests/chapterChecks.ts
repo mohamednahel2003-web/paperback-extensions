@@ -364,36 +364,47 @@ export function registerDisplayOptionsCheck(
         report.push("updates: read / unread galleries ok");
       } else {
         const queue = [
-          fake("big-behind", "Ongoing", 150, 60), // 100+ chapters and 50+ unread
-          fake("big-caught-up", "Ongoing", 150, 2),
-          fake("small-behind", "Ongoing", 40, 30),
+          fake("big-behind", "Ongoing", 150, 60), // 150 ch, 90 read, 60 unread
+          fake("big-caught-up", "Ongoing", 150, 2), // 148 read
+          fake("small-behind", "Ongoing", 40, 30), // 10 read, 75% unread
           fake("done", "Completed", 20, 0),
           fake("hold", "On Hold", 20, 0, 55),
         ];
-        const allMode = await run(
+        // 100+ chapters AND 50+ unread linked; status Completed stays on its own.
+        const linked = await run(
           {
             update_skip_total_count: "100",
             update_skip_unread_count: "50",
-            update_skip_match: "all",
+            update_skip_linked: ["total", "unread"],
+            update_skip_status: ["completed"],
           },
           queue,
         );
-        expect(allMode, "100+ chapters AND 50+ unread").to.deep.equal(["big-behind"]);
-        const anyMode = await run(
+        expect(linked, "linked pair + status").to.deep.equal(["big-behind", "done"]);
+        // Same two, not linked: each skips on its own.
+        const separate = await run(
           { update_skip_total_count: "100", update_skip_unread_count: "50" },
           queue,
         );
-        expect(anyMode, "100+ chapters OR 50+ unread").to.deep.equal([
-          "big-behind",
-          "big-caught-up",
-        ]);
-        const statusAndNew = await run(
-          { update_skip_status: ["completed"], update_skip_new_count: "50" },
+        expect(separate, "independent").to.deep.equal(["big-behind", "big-caught-up"]);
+        // Linked pair plus an independent rule (50+ new).
+        const mixed = await run(
+          {
+            update_skip_total_count: "100",
+            update_skip_unread_count: "50",
+            update_skip_new_count: "50",
+            update_skip_linked: ["total", "unread"],
+          },
           queue,
         );
-        expect(statusAndNew, "completed OR 50+ new").to.deep.equal(["done", "hold"]);
+        expect(mixed, "linked + independent").to.deep.equal(["big-behind", "hold"]);
+        // Read fewer than 70, and 75%+ unread.
+        const readBelow = await run({ update_skip_read_below: "70" }, queue);
+        expect(readBelow, "under 70 read").to.deep.equal(["small-behind", "done", "hold"]);
+        const pct = await run({ update_skip_unread_percent: "75" }, queue);
+        expect(pct, "75%+ unread").to.deep.equal(["small-behind"]);
         report.push(
-          `updates: all=${allMode.join(",")} any=${anyMode.join(",")} status/new=${statusAndNew.join(",")}`,
+          `updates: linked=${linked.join(",")} separate=${separate.join(",")} mixed=${mixed.join(",")} under70=${readBelow.join(",")} 75%=${pct.join(",")}`,
         );
       }
     }

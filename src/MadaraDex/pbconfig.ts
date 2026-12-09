@@ -6,7 +6,7 @@ import { ContentRating, SourceIntents, type ExtensionInfo } from "@paperback/typ
 export default {
   name: "MadaraDex",
   description: "Extension that pulls content from madaradex.org.",
-  version: "2.8.0",
+  version: "2.9.0",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.ADULT,
