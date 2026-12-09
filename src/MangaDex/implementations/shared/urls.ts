@@ -82,7 +82,7 @@ export function buildMangaByIdUrl(mangaId: string, includes?: readonly string[])
   return url;
 }
 
-// /manga/{id}/feed?limit=1: the newest readable chapter in the given languages.
+// /manga/{id}/feed?limit=1: the highest-numbered chapter in the given languages.
 export function buildLatestInLanguagesUrl(
   mangaId: string,
   languages: readonly string[],
@@ -93,7 +93,7 @@ export function buildLatestInLanguagesUrl(
     .addPathComponent(mangaId)
     .addPathComponent("feed")
     .setQueryItem("limit", "1")
-    .setQueryItem("order[readableAt]", "desc")
+    .setQueryItem("order[chapter]", "desc")
     .setQueryItem("translatedLanguage[]", languages as string[])
     .setQueryItem("contentRating[]", ratings as string[])
     .setQueryItem("includeFutureUpdates", "0");

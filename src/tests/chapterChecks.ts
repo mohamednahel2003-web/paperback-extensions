@@ -81,7 +81,11 @@ export function registerHomeRowsCheck(suite: TestSuite, extension: DiscoverSecti
         const x = i as { title?: string; subtitle?: string; supertitle?: string };
         return `${x.title ?? ""} [${x.subtitle ?? x.supertitle ?? ""}]`;
       });
-      report.push(`${section.id} (${items.length}): ${sample.join(" ; ")}`);
+      const blank = items.filter((i) => {
+        const x = i as { subtitle?: string; supertitle?: string };
+        return !(x.subtitle ?? x.supertitle);
+      }).length;
+      report.push(`${section.id} (${items.length}, blank ${blank}): ${sample.join(" ; ")}`);
     }
     return report.join("\n");
   }) as unknown as () => Promise<void>);

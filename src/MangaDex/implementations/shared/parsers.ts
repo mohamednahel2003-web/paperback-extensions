@@ -306,22 +306,36 @@ export const parseMangaList = (
     // With chapterDetailsMap, a miss = filtered language. Do NOT fall back to the manga level.
     let chapterVolume: string | undefined;
     let chapterNumber: string | undefined;
+    // A chapter with no number is a oneshot on MangaDex; label it instead of leaving it blank.
+    let isOneshot = false;
     if (chapterDetailsMap) {
       const latestChapterId = manga.attributes.latestUploadedChapter;
       const latestChapterDetails = latestChapterId ? chapterDetailsMap[latestChapterId] : undefined;
       if (latestChapterDetails) {
         chapterVolume = latestChapterDetails.volume ?? undefined;
         chapterNumber = latestChapterDetails.chapter ?? undefined;
+        isOneshot = !chapterNumber;
+      }
+      // Completed series carry their final chapter; it beats a re-uploaded old chapter,
+      // and covers titles whose chapters in your languages were removed.
+      const finalChapter = mangaDetails.lastChapter ?? undefined;
+      if (finalChapter && (mangaDetails.status === "completed" || !chapterNumber)) {
+        chapterNumber = finalChapter;
+        chapterVolume = mangaDetails.lastVolume ?? undefined;
+        isOneshot = false;
       }
     } else {
       chapterVolume = mangaDetails.lastVolume ?? undefined;
       chapterNumber = mangaDetails.lastChapter ?? undefined;
     }
 
-    const chapterInfo = parseChapterTitle(
-      { title: undefined, volume: chapterVolume, chapter: chapterNumber },
-      { showVolume, showChapter, compact: showSearchRatingInSubtitle },
-    );
+    const chapterInfo =
+      isOneshot && showChapter
+        ? "Oneshot"
+        : parseChapterTitle(
+            { title: undefined, volume: chapterVolume, chapter: chapterNumber },
+            { showVolume, showChapter, compact: showSearchRatingInSubtitle },
+          );
 
     const rating = ratingJson?.statistics?.[mangaId]?.rating?.average
       ? (ratingJson.statistics[mangaId].rating.average * 10).toFixed(0) + "%"

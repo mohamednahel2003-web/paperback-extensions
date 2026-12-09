@@ -51,7 +51,9 @@ import {
 
 // Max per page of extra lookups for titles whose newest upload is in another language
 // (MangaDex allows ~5 requests/s, so this keeps home rows quick).
-const MAX_LANGUAGE_FALLBACKS = 8;
+const MAX_LANGUAGE_FALLBACKS = 20;
+// Status rows load fewer titles per page so every title on a page gets a chapter label.
+const STATUS_ROW_PAGE_SIZE = 30;
 // mangaId -> newest chapter in the user's languages, kept for this app session.
 const languageFallbackCache = new Map<string, ChapterAttributes | null>();
 import {
@@ -214,13 +216,15 @@ export async function getDiscoverSectionItems(
   if (statusRow) {
     const [enabled, status] = statusRow;
     if (!enabled()) return { items: [], metadata: undefined };
+    // Most-followed first: popular titles almost always have chapters in your languages.
     return getOrderedMangaCarousel(
       section,
       metadata,
-      "order[latestUploadedChapter]",
+      "order[followedCount]",
       "simpleCarouselItem",
       undefined,
       [status],
+      STATUS_ROW_PAGE_SIZE,
     );
   }
 
@@ -322,6 +326,7 @@ async function getOrderedMangaCarousel(
   carouselType: "prominentCarouselItem" | "simpleCarouselItem",
   createdAtSince?: string,
   statuses?: string[],
+  pageSize: number = MANGA_PAGE_LIMIT,
 ): Promise<PagedResults<DiscoverSectionItem>> {
   const offset: number = metadata?.offset ?? 0;
 
@@ -329,7 +334,7 @@ async function getOrderedMangaCarousel(
   const languages: string[] = getLanguages();
 
   const url = buildMangaListUrl({
-    limit: MANGA_PAGE_LIMIT,
+    limit: pageSize,
     offset,
     ratings,
     languages,
@@ -352,7 +357,7 @@ async function getOrderedMangaCarousel(
     undefined,
     await fetchLatestChapterMap(json.data),
   );
-  const nextMetadata = computeNextMetadata(offset, json.data.length, json.total, MANGA_PAGE_LIMIT);
+  const nextMetadata = computeNextMetadata(offset, json.data.length, json.total, pageSize);
   return {
     items: toCarouselItems(items, carouselType),
     metadata: nextMetadata,
@@ -441,11 +446,13 @@ async function getLatestUpdatesItems(
         imageUrl: x.imageUrl,
         mangaId: x.mangaId,
         title: x.title,
-        subtitle: parseChapterTitle(chapter.attributes ?? {}, {
-          compact: false,
-          showVolume,
-          showChapter,
-        }),
+        // No number and no title = a oneshot; say so instead of leaving it blank.
+        subtitle:
+          parseChapterTitle(chapter.attributes ?? {}, {
+            compact: false,
+            showVolume,
+            showChapter,
+          }) || (showChapter ? "Oneshot" : ""),
         publishDate,
         contentRating: x.contentRating,
         type: "chapterUpdatesCarouselItem" as const,
