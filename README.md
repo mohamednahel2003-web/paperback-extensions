@@ -30,7 +30,7 @@ https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
   options (languages, Canvas, Madara advanced) are on their own page.
 - **Display & search**: show or hide the latest chapter and the rating, best matches first in
   search, alt titles in descriptions, default search sort.
-- **Updates**: skip library titles by status (e.g. Completed), unread or new chapters when
+- **Updates**: skip library titles by status, total, unread or new chapter counts (match any or all) when
   checking for updates (taken from MangaDex; costs no requests).
 - **Extra rows**: Genres rows on every source (nhentai: Popular Tags; MangaDex also Themes,
   Formats and Demographics), Type rows on Asura and MadaraDex, plus Top Rated, Newest,

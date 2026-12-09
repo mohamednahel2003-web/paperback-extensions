@@ -180,12 +180,12 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
 
   /** Skips library titles that match the Updates settings (no requests needed). */
   async processTitlesForUpdates(updateManager: UpdateManager): Promise<void> {
-    await skipFilteredUpdates(updateManager);
+    await skipFilteredUpdates(updateManager, "galleries");
   }
 
   async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
-      updates: true,
+      updates: "galleries",
       rows: this.allRows(),
       ratingLabel: "Show favourites",
       chapterLabel: "Show page count",

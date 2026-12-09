@@ -128,7 +128,7 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
 
   async getSettingsForm(): Promise<Form> {
     return new SourceSettingsForm({
-      updates: true,
+      updates: "chapters",
       rows: this.allRows(),
       ratingLabel: "Show rating / views",
       sorting: SORTING_OPTIONS,

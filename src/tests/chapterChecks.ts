@@ -274,7 +274,11 @@ type FullExtension = DiscoverSectionProviding & {
 };
 
 /** Best-match search, alt titles, the chapter toggle and update skipping. */
-export function registerDisplayOptionsCheck(suite: TestSuite, extension: FullExtension) {
+export function registerDisplayOptionsCheck(
+  suite: TestSuite,
+  extension: FullExtension,
+  mode: "chapters" | "galleries" = "chapters",
+) {
   suite.test("displayOptions", (async () => {
     const report: string[] = [];
     const row = (await extension.getDiscoverSections()).find((s) => s.type !== 4)!;
@@ -320,7 +324,7 @@ export function registerDisplayOptionsCheck(suite: TestSuite, extension: FullExt
 
     // Update skipping with a fake library.
     if (extension.processTitlesForUpdates) {
-      const fake = (id: string, status: string, unread: number) => ({
+      const fake = (id: string, status: string, total: number, unread: number, fresh = 0) => ({
         mangaId: id,
         mangaInfo: {
           status,
@@ -329,32 +333,69 @@ export function registerDisplayOptionsCheck(suite: TestSuite, extension: FullExt
           synopsis: "",
           thumbnailUrl: "",
         },
-        chapterCount: 10,
+        chapterCount: total,
         unreadChapterCount: unread,
-        newChapterCount: 0,
+        newChapterCount: fresh,
       });
-      const queue = [
-        fake("a", "Completed", 0),
-        fake("b", "Ongoing", 0),
-        fake("c", "On Hold", 0),
-        fake("d", "Ongoing", 6),
-      ];
-      const skipped: string[] = [];
-      Application.setState(["completed", "hiatus"], "update_skip_status");
-      Application.setState("50", "update_skip_unread");
-      try {
-        await extension.processTitlesForUpdates({
-          getQueuedItems: () => queue,
-          setUpdatePriority: async (id: string, p: string) => {
-            if (p === "skip") skipped.push(id);
+      const run = async (state: Record<string, unknown>, queue: ReturnType<typeof fake>[]) => {
+        const skipped: string[] = [];
+        for (const [k, v] of Object.entries(state)) Application.setState(v, k);
+        try {
+          await extension.processTitlesForUpdates!({
+            getQueuedItems: () => queue,
+            setUpdatePriority: async (id: string, p: string) => {
+              if (p === "skip") skipped.push(id);
+            },
+          });
+        } finally {
+          for (const k of Object.keys(state)) Application.setState(undefined, k);
+        }
+        return skipped;
+      };
+
+      if (mode === "galleries") {
+        const queue = [fake("read", "Completed", 1, 0), fake("unread", "Completed", 1, 1)];
+        expect(await run({ update_skip_read: true }, queue), "skip read").to.deep.equal(["read"]);
+        expect(
+          await run({ update_skip_unread_galleries: true }, queue),
+          "skip unread",
+        ).to.deep.equal(["unread"]);
+        expect(await run({}, queue), "nothing on").to.deep.equal([]);
+        report.push("updates: read / unread galleries ok");
+      } else {
+        const queue = [
+          fake("big-behind", "Ongoing", 150, 60), // 100+ chapters and 50+ unread
+          fake("big-caught-up", "Ongoing", 150, 2),
+          fake("small-behind", "Ongoing", 40, 30),
+          fake("done", "Completed", 20, 0),
+          fake("hold", "On Hold", 20, 0, 55),
+        ];
+        const allMode = await run(
+          {
+            update_skip_total_count: "100",
+            update_skip_unread_count: "50",
+            update_skip_match: "all",
           },
-        });
-      } finally {
-        Application.setState(undefined, "update_skip_status");
-        Application.setState(undefined, "update_skip_unread");
+          queue,
+        );
+        expect(allMode, "100+ chapters AND 50+ unread").to.deep.equal(["big-behind"]);
+        const anyMode = await run(
+          { update_skip_total_count: "100", update_skip_unread_count: "50" },
+          queue,
+        );
+        expect(anyMode, "100+ chapters OR 50+ unread").to.deep.equal([
+          "big-behind",
+          "big-caught-up",
+        ]);
+        const statusAndNew = await run(
+          { update_skip_status: ["completed"], update_skip_new_count: "50" },
+          queue,
+        );
+        expect(statusAndNew, "completed OR 50+ new").to.deep.equal(["done", "hold"]);
+        report.push(
+          `updates: all=${allMode.join(",")} any=${anyMode.join(",")} status/new=${statusAndNew.join(",")}`,
+        );
       }
-      expect(skipped, "skipped").to.deep.equal(["a", "c", "d"]);
-      report.push(`updates: skipped ${skipped.join(",")}`);
     }
     return report.join(" | ");
   }) as unknown as () => Promise<void>);

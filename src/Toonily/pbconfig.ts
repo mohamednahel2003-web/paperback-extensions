@@ -11,7 +11,7 @@ export default {
   name: "Toonily",
   description: "Extension that pulls content from toonily.com.",
   // Above upstream's 1.0.0-alpha.x so Paperback offers it as an update.
-  version: "1.8.0",
+  version: "1.9.0",
   contentRating: ContentRating.ADULT,
   developers: [
     ...basePbConfig.developers,

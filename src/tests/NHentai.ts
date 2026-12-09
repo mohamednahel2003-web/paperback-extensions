@@ -20,7 +20,7 @@ export async function runTests(logger: TestLogger) {
   registerRowLayoutCheck(suite, NHentai);
   registerGenreRowsCheck(suite, NHentai as never);
   registerExtraRowsCheck(suite, NHentai as never);
-  registerDisplayOptionsCheck(suite, NHentai as never);
+  registerDisplayOptionsCheck(suite, NHentai as never, "galleries");
   registerHomeRowsEditCheck(suite, NHentai as never);
 
   await suite.run();
