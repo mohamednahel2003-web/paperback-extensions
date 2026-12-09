@@ -2,7 +2,12 @@ import { type TestLogger } from "@paperback/types";
 
 import { NHentai } from "../NHentai/main.js";
 import sourceInfo from "../NHentai/pbconfig.js";
-import { registerRowLayoutCheck, registerSettingsCheck } from "./chapterChecks.js";
+import {
+  registerExtraRowsCheck,
+  registerGenreRowsCheck,
+  registerRowLayoutCheck,
+  registerSettingsCheck,
+} from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -11,6 +16,8 @@ export async function runTests(logger: TestLogger) {
 
   registerSettingsCheck(suite, NHentai);
   registerRowLayoutCheck(suite, NHentai);
+  registerGenreRowsCheck(suite, NHentai as never);
+  registerExtraRowsCheck(suite, NHentai as never);
 
   await suite.run();
 }

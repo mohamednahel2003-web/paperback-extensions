@@ -59,7 +59,7 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
 
   async getSettingsForm(): Promise<Form> {
     await checkFilters(this.api);
-    return new SettingsForm(this.api, Object.values(this.allSections()));
+    return new SettingsForm(this.api, () => this.orderedSections());
   }
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
@@ -85,12 +85,15 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
+    return withLayouts(this.orderedSections());
+  }
+
+  /** The rows that are turned on, in the saved order (default layouts). */
+  orderedSections(): DiscoverSection[] {
     const allSections = this.allSections();
-    return withLayouts(
-      getDiscoverySectionsOrder()
-        .map((key) => allSections[key.id])
-        .filter((s): s is DiscoverSection => Boolean(s)),
-    );
+    return getDiscoverySectionsOrder()
+      .map((key) => allSections[key.id])
+      .filter((s): s is DiscoverSection => Boolean(s));
   }
 
   /** Every home row in its default layout. */

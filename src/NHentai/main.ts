@@ -32,6 +32,8 @@ import {
 
 import {
   applyHomeRows,
+  tagRowItems,
+  type HomeRow,
   compactNumber,
   SourceSettingsForm,
   subtitleWith,
@@ -196,7 +198,7 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
     return applyHomeRows(this.allRows());
   }
 
-  private allRows(): DiscoverSection[] {
+  private allRows(): HomeRow[] {
     return [
       { id: "popular-today", title: "Popular Today", type: DiscoverSectionType.featured },
       { id: "date", title: "New Uploads", type: DiscoverSectionType.simpleCarousel },
@@ -207,6 +209,7 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
         type: DiscoverSectionType.simpleCarousel,
       },
       { id: "popular", title: "Popular All-Time", type: DiscoverSectionType.simpleCarousel },
+      { id: "tags", title: "Popular Tags", type: DiscoverSectionType.genres },
     ];
   }
 
@@ -221,6 +224,12 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
     section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
+    if (section.id === "tags") {
+      return tagRowItems(
+        popularTags.map((t) => ({ id: t.id, title: t.label })),
+        (id): NHSearchMetadata => ({ tags: { [id]: "included" } }),
+      );
+    }
     const page = metadata?.page ?? 1;
     const data = await this.search("", page, section.id);
     const items = (data.result ?? []).map((g): DiscoverSectionItem => {

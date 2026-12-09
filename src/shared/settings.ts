@@ -28,6 +28,8 @@ import {
 
 const ORDER_KEY = "home_rows_order";
 const HIDDEN_KEY = "home_rows_hidden";
+// Rows that start hidden (extras) and the user turned on.
+const SHOWN_KEY = "home_rows_shown";
 const LAYOUT_KEY = "home_rows_layout";
 const RATING_KEY = "show_rating";
 const SORT_KEY = "default_sort";
@@ -39,8 +41,56 @@ function readStringArray(key: string): string[] {
 
 // ---- Home rows ----
 
+/** A home row; `hiddenByDefault` rows are extras the user can turn on in Home rows. */
+export type HomeRow = DiscoverSection & { hiddenByDefault?: boolean };
+
+function isHidden(row: HomeRow): boolean {
+  if (readStringArray(HIDDEN_KEY).includes(row.id)) return true;
+  return !!row.hiddenByDefault && !readStringArray(SHOWN_KEY).includes(row.id);
+}
+
+function setHidden(row: HomeRow, hidden: boolean): void {
+  const hiddenIds = new Set(readStringArray(HIDDEN_KEY));
+  const shownIds = new Set(readStringArray(SHOWN_KEY));
+  if (hidden) {
+    hiddenIds.add(row.id);
+    shownIds.delete(row.id);
+  } else {
+    hiddenIds.delete(row.id);
+    shownIds.add(row.id);
+  }
+  Application.setState([...hiddenIds], HIDDEN_KEY);
+  Application.setState([...shownIds], SHOWN_KEY);
+}
+
+function plain(row: HomeRow): DiscoverSection {
+  return { id: row.id, title: row.title, subtitle: row.subtitle, type: row.type };
+}
+
+/** The rows that are turned on, in the saved order (default layouts). */
+export function visibleRows(rows: readonly HomeRow[]): DiscoverSection[] {
+  return orderedRows(rows)
+    .filter((row) => !isHidden(row))
+    .map(plain);
+}
+
+/** Genre-style row items: each opens search with the given search metadata. */
+export function tagRowItems<M extends Record<string, unknown>>(
+  tags: readonly { id: string; title: string }[],
+  toMetadata: (id: string) => M,
+): PagedResults<DiscoverSectionItem> {
+  return {
+    items: tags.map((tag): DiscoverSectionItem => ({
+      type: "genresCarouselItem",
+      name: tag.title,
+      searchQuery: { title: "", metadata: toMetadata(tag.id) as never },
+    })),
+    metadata: undefined,
+  };
+}
+
 /** Every row in the saved order (rows added later go after, in their default order). */
-function orderedRows(rows: readonly DiscoverSection[]): DiscoverSection[] {
+function orderedRows<T extends DiscoverSection>(rows: readonly T[]): T[] {
   const order = readStringArray(ORDER_KEY);
   const position = (id: string, fallback: number) => {
     const i = order.indexOf(id);
@@ -53,9 +103,8 @@ function orderedRows(rows: readonly DiscoverSection[]): DiscoverSection[] {
 }
 
 /** The rows to show on the home page: saved order and layouts, hidden rows removed. */
-export function applyHomeRows(rows: readonly DiscoverSection[]): DiscoverSection[] {
-  const hidden = new Set(readStringArray(HIDDEN_KEY));
-  return withLayouts(orderedRows(rows).filter((row) => !hidden.has(row.id)));
+export function applyHomeRows(rows: readonly HomeRow[]): DiscoverSection[] {
+  return withLayouts(visibleRows(rows));
 }
 
 // ---- Row layouts ----
@@ -139,10 +188,16 @@ function styleItem(type: DiscoverSectionType, item: DiscoverSectionItem): Discov
   }
 }
 
-/** Settings page: one layout picker per row. */
+/**
+ * Settings page: one layout picker per row. `rows` is read each time the page opens, so it
+ * follows Home rows (only rows that are on, in their order).
+ */
 export class RowLayoutForm extends Form {
-  constructor(private readonly rows: readonly DiscoverSection[]) {
+  constructor(private readonly rows: () => readonly DiscoverSection[]) {
     super();
+  }
+
+  private bindHandlers(rows: readonly DiscoverSection[]): void {
     const self = this as unknown as Record<string, unknown>;
     rows.forEach((row, i) => {
       self[`layout_${i}`] = async (value: string[]): Promise<void> => {
@@ -164,9 +219,11 @@ export class RowLayoutForm extends Form {
 
   override getSections(): FormSectionElement<unknown>[] {
     const layouts = savedLayouts();
+    const rows = this.rows();
+    this.bindHandlers(rows);
     const selector = (name: string) => Application.Selector(this as never, name as never) as never;
     const pickers: FormItemElement<unknown>[] = [];
-    this.rows.forEach((row, i) => {
+    rows.forEach((row, i) => {
       const choices = layoutChoices(row);
       if (!choices.length) return;
       const current = choices.includes(layouts[row.id]!) ? layouts[row.id]! : row.type;
@@ -191,7 +248,7 @@ export class RowLayoutForm extends Form {
           id: "layouts",
           header: "Row layouts",
           footer:
-            "Small covers also make the row's full list (the arrow) a cover grid. Genre rows keep their layout.",
+            "Only rows turned on in Home rows are listed, in the same order. Small covers also make the row's full list (the arrow) a cover grid. Genre rows keep their layout.",
         },
         pickers,
       ),
@@ -203,7 +260,7 @@ export class RowLayoutForm extends Form {
 }
 
 class HomeRowsForm extends Form {
-  constructor(private readonly rows: readonly DiscoverSection[]) {
+  constructor(private readonly rows: readonly HomeRow[]) {
     super();
     this.bindHandlers();
   }
@@ -215,10 +272,7 @@ class HomeRowsForm extends Form {
     const current = orderedRows(this.rows);
     current.forEach((row, i) => {
       self[`toggle_${i}`] = async (visible: boolean): Promise<void> => {
-        const hidden = new Set(readStringArray(HIDDEN_KEY));
-        if (visible) hidden.delete(row.id);
-        else hidden.add(row.id);
-        Application.setState([...hidden], HIDDEN_KEY);
+        setHidden(row, !visible);
         Application.invalidateDiscoverSections();
       };
       self[`up_${i}`] = async (): Promise<void> => this.move(i, i - 1);
@@ -239,13 +293,13 @@ class HomeRowsForm extends Form {
   async reset(): Promise<void> {
     Application.setState(undefined, ORDER_KEY);
     Application.setState(undefined, HIDDEN_KEY);
+    Application.setState(undefined, SHOWN_KEY);
     Application.invalidateDiscoverSections();
     this.bindHandlers();
     this.reloadForm();
   }
 
   override getSections(): FormSectionElement<unknown>[] {
-    const hidden = new Set(readStringArray(HIDDEN_KEY));
     const current = orderedRows(this.rows);
     const selector = (name: string) => Application.Selector(this as never, name as never) as never;
 
@@ -264,11 +318,15 @@ class HomeRowsForm extends Form {
 
     return [
       Section(
-        { id: "visible", header: "Show on home", footer: "Turn a row off to hide it." },
+        {
+          id: "visible",
+          header: "Show on home",
+          footer: "Turn rows on or off. Extra rows (marked +) start off.",
+        },
         current.map((row, i) =>
           ToggleRow(`visible_${row.id}`, {
-            title: row.title,
-            value: !hidden.has(row.id),
+            title: row.hiddenByDefault ? `+ ${row.title}` : row.title,
+            value: !isHidden(row),
             onValueChange: selector(`toggle_${i}`),
           }),
         ),
@@ -357,7 +415,7 @@ class DisplayForm extends Form {
 
 export type SourceSettingsOptions = DisplayOptions & {
   /** All home rows, in their default order. */
-  rows: readonly DiscoverSection[];
+  rows: readonly HomeRow[];
   /** Source-specific pages (language, content, ...), shown after the shared ones. */
   extra?: { title: string; form: Form }[];
 };
@@ -379,7 +437,7 @@ export class SourceSettingsForm extends Form {
         NavigationRow("row_layouts", {
           title: "Row layouts",
           subtitle: "Featured, large or small covers, per row",
-          form: new RowLayoutForm(this.opts.rows),
+          form: new RowLayoutForm(() => visibleRows(this.opts.rows)),
         }),
         ...(hasDisplay
           ? [

@@ -25,7 +25,14 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
-import { applyHomeRows, SourceSettingsForm, withDefaultSort, styleItems } from "../shared/settings";
+import {
+  applyHomeRows,
+  SourceSettingsForm,
+  styleItems,
+  tagRowItems,
+  withDefaultSort,
+  type HomeRow,
+} from "../shared/settings";
 import type { basePbConfig } from "./config";
 import { getUsePostIds, MadaraSearchForm, MadaraSettings } from "./forms";
 import { SORTING_OPTIONS, STATUS_SECTIONS, type MadaraSearchMetadata } from "./models";
@@ -317,7 +324,7 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
     return applyHomeRows(this.allRows());
   }
 
-  allRows(): DiscoverSection[] {
+  allRows(): HomeRow[] {
     return [
       {
         id: "new_series",
@@ -346,6 +353,29 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
             type: DiscoverSectionType.simpleCarousel,
           }))
         : []),
+      { id: "genres", title: "Genres", type: DiscoverSectionType.genres },
+      {
+        id: "top_rated",
+        title: "Top Rated",
+        type: DiscoverSectionType.simpleCarousel,
+        hiddenByDefault: true,
+      },
+      {
+        id: "alphabetical",
+        title: "A to Z",
+        type: DiscoverSectionType.simpleCarousel,
+        hiddenByDefault: true,
+      },
+      ...(this.statusSections
+        ? [
+            {
+              id: "status_canceled",
+              title: "Cancelled",
+              type: DiscoverSectionType.simpleCarousel,
+              hiddenByDefault: true,
+            },
+          ]
+        : []),
     ];
   }
 
@@ -362,6 +392,12 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   ): Promise<PagedResults<DiscoverSectionItem>> {
     let param = "";
     const page = metadata?.page ?? 1;
+
+    if (section.id === "genres") {
+      return tagRowItems(await this.fetchGenres(), (id): MadaraSearchMetadata => ({
+        genres: { [id]: "included" },
+      }));
+    }
 
     // Status rows reuse the search page with Madara's status[] filter, newest first.
     if (section.id.startsWith("status_")) {
@@ -394,6 +430,12 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
         break;
       case "most_popular":
         param = "?m_orderby=views";
+        break;
+      case "top_rated":
+        param = "?m_orderby=rating";
+        break;
+      case "alphabetical":
+        param = "?m_orderby=alphabet";
         break;
 
       default:

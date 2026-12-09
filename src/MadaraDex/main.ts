@@ -27,12 +27,14 @@ import * as cheerio from "cheerio";
 
 import {
   applyHomeRows,
+  tagRowItems,
+  type HomeRow,
   SourceSettingsForm,
   subtitleWith,
   withDefaultSort,
   styleItems,
 } from "../shared/settings";
-import { MadaraDexSearchForm, type MadaraDexSearchMetadata } from "./forms";
+import { MadaraDexSearchForm, TYPES, type MadaraDexSearchMetadata } from "./forms";
 import {
   DOMAIN,
   hasNextPage,
@@ -123,7 +125,8 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     });
   }
 
-  private allRows(): DiscoverSection[] {
+  private allRows(): HomeRow[] {
+    const extra = { type: DiscoverSectionType.simpleCarousel, hiddenByDefault: true };
     return [
       { id: "popular_day", title: "Popular Today", type: DiscoverSectionType.featured },
       { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
@@ -133,6 +136,12 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
       { id: "status_on-going", title: "Ongoing", type: DiscoverSectionType.simpleCarousel },
       { id: "status_end", title: "Completed", type: DiscoverSectionType.simpleCarousel },
       { id: "status_on-hold", title: "On Hiatus", type: DiscoverSectionType.simpleCarousel },
+      { id: "genres", title: "Genres", type: DiscoverSectionType.genres },
+      { id: "types", title: "Manga, Manhwa & Manhua", type: DiscoverSectionType.genres },
+      { id: "popular_month", title: "Popular This Month", ...extra },
+      { id: "views", title: "Most Viewed", ...extra },
+      { id: "nsfw_uncensored", title: "Uncensored", ...extra },
+      { id: "status_canceled", title: "Cancelled", ...extra },
     ];
   }
 
@@ -147,11 +156,23 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
+    if (section.id === "genres") {
+      return tagRowItems(await this.fetchGenres(), (id): MadaraDexSearchMetadata => ({
+        genres: { [id]: "included" },
+      }));
+    }
+    if (section.id === "types") {
+      return tagRowItems(TYPES, (id): MadaraDexSearchMetadata => ({ type: [id] }));
+    }
+
     const page = metadata?.page ?? 1;
-    // "status_end" -> the index filtered by status, newest updates first.
+    // "status_end" -> the index filtered by status, newest updates first;
+    // "nsfw_uncensored" -> uncensored titles only.
     const params: Record<string, string> = section.id.startsWith("status_")
       ? { order: "latest", status: section.id.slice("status_".length) }
-      : { order: section.id };
+      : section.id.startsWith("nsfw_")
+        ? { order: "latest", nsfw: section.id.slice("nsfw_".length) }
+        : { order: section.id };
     const $ = await this.load(this.indexUrl(page, params));
     const cards = parseCards($).map((c) => ({
       ...c,

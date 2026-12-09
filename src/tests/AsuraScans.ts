@@ -7,6 +7,8 @@ import {
   registerChapterListChecks,
   registerDiscoverCheck,
   registerHomeRowsCheck,
+  registerExtraRowsCheck,
+  registerGenreRowsCheck,
   registerRowLayoutCheck,
   registerSettingsCheck,
 } from "./chapterChecks.js";
@@ -32,6 +34,8 @@ export async function runTests(logger: TestLogger) {
 
   registerSettingsCheck(suite, AsuraScans);
   registerRowLayoutCheck(suite, AsuraScans);
+  registerGenreRowsCheck(suite, AsuraScans as never);
+  registerExtraRowsCheck(suite, AsuraScans as never);
 
   await suite.run();
 }

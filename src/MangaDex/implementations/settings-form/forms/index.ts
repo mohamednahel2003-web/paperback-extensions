@@ -11,7 +11,7 @@ import {
 } from "@paperback/types";
 
 import { RowLayoutForm } from "../../../../shared/settings";
-import { allDiscoverRows } from "../../discover-section/main";
+import { enabledDiscoverSections } from "../../discover-section/main";
 import { resetAllSettings } from "../../shared/state";
 import { resetTagCache } from "../../shared/tags";
 import { ContentSettingsForm } from "./content-settings";
@@ -40,7 +40,7 @@ export class MangaDexSettingsForm extends Form {
       NavigationRow("row_layouts", {
         title: "Row layouts",
         subtitle: "Featured, large or small covers, per row",
-        form: new RowLayoutForm(allDiscoverRows()),
+        form: new RowLayoutForm(enabledDiscoverSections),
       }),
       NavigationRow("content_settings", {
         title: "Content",

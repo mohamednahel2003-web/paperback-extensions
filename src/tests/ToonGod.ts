@@ -2,7 +2,12 @@ import { type TestLogger } from "@paperback/types";
 
 import { ToonGod } from "../ToonGod/main.js";
 import sourceInfo from "../ToonGod/pbconfig.js";
-import { registerRowLayoutCheck, registerSettingsCheck } from "./chapterChecks.js";
+import {
+  registerExtraRowsCheck,
+  registerGenreRowsCheck,
+  registerRowLayoutCheck,
+  registerSettingsCheck,
+} from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -16,6 +21,8 @@ export async function runTests(logger: TestLogger) {
 
   registerSettingsCheck(suite, ToonGod);
   registerRowLayoutCheck(suite, ToonGod);
+  registerGenreRowsCheck(suite, ToonGod as never);
+  registerExtraRowsCheck(suite, ToonGod as never);
 
   await suite.run();
 }

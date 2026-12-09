@@ -8,8 +8,9 @@ import {
   type PagedResults,
 } from "@paperback/types";
 
-import { styleItems, withLayouts } from "../../../shared/settings";
+import { styleItems, tagRowItems, withLayouts } from "../../../shared/settings";
 import { fetchJSON } from "../../services/network";
+import type { MangaDexSearchMetadata } from "../search-results/forms";
 import { ensureCuratedListIds, fetchCustomListMangaIds } from "../shared/curated-lists";
 import type {
   ChapterAttributes,
@@ -43,6 +44,7 @@ import {
   getStatusHiatusEnabled,
   getStatusOngoingEnabled,
 } from "../shared/state";
+import { getSearchTagSections } from "../shared/tags";
 import {
   buildChapterBatchUrl,
   buildLatestChaptersUrl,
@@ -77,6 +79,7 @@ const SECTION_TYPE_MAP: Record<string, DiscoverSectionType> = {
   chapterUpdates: DiscoverSectionType.chapterUpdates,
   simpleCarousel: DiscoverSectionType.simpleCarousel,
   featured: DiscoverSectionType.featured,
+  genres: DiscoverSectionType.genres,
 };
 
 /**
@@ -151,20 +154,12 @@ function toCarouselItems<T extends "prominentCarouselItem" | "simpleCarouselItem
   }));
 }
 
-/** Every home row in its default layout, for the Row layouts settings page. */
-export function allDiscoverRows(): DiscoverSection[] {
-  return SECTION_DEFINITIONS.map((d) => ({
-    id: d.id,
-    title: d.title,
-    type: SECTION_TYPE_MAP[d.type]!,
-  }));
-}
-
 export async function getDiscoverSections(): Promise<DiscoverSection[]> {
-  return withLayouts(await enabledDiscoverSections());
+  return withLayouts(enabledDiscoverSections());
 }
 
-async function enabledDiscoverSections(): Promise<DiscoverSection[]> {
+/** The rows that are turned on, in the saved order (default layouts). */
+export function enabledDiscoverSections(): DiscoverSection[] {
   const sectionOrder = getDiscoverSectionOrder();
   const definitionsById = new Map(SECTION_DEFINITIONS.map((s) => [s.id, s]));
   const sections: DiscoverSection[] = [];
@@ -225,6 +220,26 @@ async function loadSectionItems(
   if (sectionId === DISCOVER_SECTIONS.RECENTLY_ADDED) {
     if (!getRecentlyAddedEnabled()) return { items: [], metadata: undefined };
     return getRecentlyAddedItems(section, metadata);
+  }
+
+  // Genre / theme / format rows: one bubble per MangaDex tag, opening a search for it.
+  if (sectionId.startsWith("tags_")) {
+    const group = sectionId.slice("tags_".length);
+    const tags = (await getSearchTagSections()).find((t) => t.id === group)?.tags ?? [];
+    return tagRowItems(tags, (id): MangaDexSearchMetadata => ({
+      tagsByGroup: { [group]: { [id]: "included" } },
+    }));
+  }
+  if (sectionId === DISCOVER_SECTIONS.DEMOGRAPHICS) {
+    return tagRowItems(
+      [
+        { id: "shounen", title: "Shounen" },
+        { id: "shoujo", title: "Shoujo" },
+        { id: "seinen", title: "Seinen" },
+        { id: "josei", title: "Josei" },
+      ],
+      (id): MangaDexSearchMetadata => ({ demographics: [id] }),
+    );
   }
 
   // Status rows: titles with that publication status, most recently updated first.

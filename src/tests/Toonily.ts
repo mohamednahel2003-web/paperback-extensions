@@ -2,7 +2,12 @@ import { type TestLogger } from "@paperback/types";
 
 import { Toonily } from "../Toonily/main.js";
 import sourceInfo from "../Toonily/pbconfig.js";
-import { registerRowLayoutCheck, registerSettingsCheck } from "./chapterChecks.js";
+import {
+  registerExtraRowsCheck,
+  registerGenreRowsCheck,
+  registerRowLayoutCheck,
+  registerSettingsCheck,
+} from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -16,6 +21,8 @@ export async function runTests(logger: TestLogger) {
 
   registerSettingsCheck(suite, Toonily);
   registerRowLayoutCheck(suite, Toonily);
+  registerGenreRowsCheck(suite, Toonily as never);
+  registerExtraRowsCheck(suite, Toonily as never);
 
   await suite.run();
 }

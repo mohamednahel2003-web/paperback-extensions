@@ -23,7 +23,35 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
-import { applyHomeRows, SourceSettingsForm, styleItems } from "../shared/settings";
+import {
+  applyHomeRows,
+  SourceSettingsForm,
+  styleItems,
+  tagRowItems,
+  type HomeRow,
+} from "../shared/settings";
+
+type ManhwaRawSearchMetadata = { genre?: string };
+
+/** The site's main genres (it has no genre list page; slugs from its /manga-genre/ links). */
+const GENRES = [
+  ["action", "Action"],
+  ["adventure", "Adventure"],
+  ["comedy", "Comedy"],
+  ["drama", "Drama"],
+  ["ecchi", "Ecchi"],
+  ["fantasy", "Fantasy"],
+  ["magic", "Magic"],
+  ["martial-arts", "Martial Arts"],
+  ["mature", "Mature"],
+  ["regression", "Regression"],
+  ["romance", "Romance"],
+  ["seinen", "Seinen"],
+  ["shounen", "Shounen"],
+  ["slice-of-life", "Slice of Life"],
+  ["supernatural", "Supernatural"],
+  ["another-world", "Another World"],
+].map(([id, title]) => ({ id: id!, title: title! }));
 import { DOMAIN, hasNextPage, parseCards, parseChapters, parseMangaDetails } from "./parsers";
 import type pbconfig from "./pbconfig";
 
@@ -106,8 +134,27 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
 
   // ---- Discover ----
 
-  private allRows(): DiscoverSection[] {
-    return [{ id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates }];
+  private allRows(): HomeRow[] {
+    return [
+      { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
+      { id: "completed", title: "Completed", type: DiscoverSectionType.simpleCarousel },
+      { id: "genres", title: "Genres", type: DiscoverSectionType.genres },
+    ];
+  }
+
+  /** A genre or tag listing page: /manga-genre/<slug>/ or /manga-tag/<slug>/. */
+  private async listing(path: string, page: number): Promise<PagedResults<SearchResultItem>> {
+    const $ = await this.load(`${DOMAIN}/${path}/${page > 1 ? `page/${page}/` : ""}`, [404]);
+    if (!$) return { items: [] };
+    return {
+      items: parseCards($).map(({ mangaId, imageUrl, title, subtitle }) => ({
+        mangaId,
+        imageUrl,
+        title,
+        subtitle,
+      })),
+      metadata: hasNextPage($, page) ? { page: page + 1 } : undefined,
+    };
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
@@ -126,10 +173,26 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   private async loadSectionItems(
-    _section: DiscoverSection,
+    section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
     const page = metadata?.page ?? 1;
+    if (section.id === "genres") {
+      return tagRowItems(GENRES, (genre): ManhwaRawSearchMetadata => ({ genre }));
+    }
+    if (section.id === "completed") {
+      const res = await this.listing("manga-tag/fin", page);
+      return {
+        items: res.items.map((i): DiscoverSectionItem => ({
+          type: "simpleCarouselItem",
+          mangaId: i.mangaId,
+          imageUrl: i.imageUrl,
+          title: i.title,
+          subtitle: i.subtitle,
+        })),
+        metadata: res.metadata,
+      };
+    }
     const $ = await this.load(page > 1 ? `${DOMAIN}/page/${page}/` : `${DOMAIN}/`);
     this.rememberToken($);
 
@@ -157,11 +220,16 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
   // ---- Search ----
 
   async getSearchResults(
-    query: SearchQuery<Record<string, never>>,
+    query: SearchQuery<ManhwaRawSearchMetadata>,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
     const page = metadata?.page ?? 1;
     const title = (query.title ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
+
+    // Opened from the Genres row.
+    if (!title && query.metadata?.genre) {
+      return this.listing(`manga-genre/${query.metadata.genre}`, page);
+    }
 
     // An empty search just browses the latest updates.
     if (!title) {

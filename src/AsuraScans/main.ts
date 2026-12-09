@@ -23,6 +23,8 @@ import {
 
 import {
   applyHomeRows,
+  tagRowItems,
+  type HomeRow,
   SourceSettingsForm,
   subtitleWith,
   withDefaultSort,
@@ -44,6 +46,7 @@ import {
   type ApiTrendingItem,
   type AsuraSearchMetadata,
   type Metadata,
+  TYPES,
 } from "./models";
 import { AsuraInterceptor, buildUrl, fetchCollection, fetchJSON } from "./network";
 import pbconfig from "./pbconfig";
@@ -53,6 +56,14 @@ const STATUS_SECTIONS: Record<string, { status: string; title: string }> = {
   status_ongoing: { status: "ongoing", title: "Ongoing" },
   status_completed: { status: "completed", title: "Completed" },
   status_hiatus: { status: "hiatus", title: "On Hiatus" },
+  status_dropped: { status: "dropped", title: "Dropped" },
+};
+
+/** Extra rows from the series list's sort orders (section id -> API sort). */
+const SORT_SECTIONS: Record<string, { sort: string; title: string }> = {
+  sort_rating: { sort: "rating", title: "Top Rated" },
+  sort_newest: { sort: "newest", title: "Newly Added" },
+  sort_popular: { sort: "popular", title: "Most Popular" },
 };
 
 const TRENDING_SECTIONS: Record<string, string> = {
@@ -104,7 +115,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     });
   }
 
-  private allRows(): DiscoverSection[] {
+  private allRows(): HomeRow[] {
     return [
       { id: "trending", title: "Trending", type: DiscoverSectionType.featured },
       { id: "latest", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
@@ -115,7 +126,16 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
         id,
         title: s.title,
         type: DiscoverSectionType.simpleCarousel,
+        hiddenByDefault: id === "status_dropped",
       })),
+      ...Object.entries(SORT_SECTIONS).map(([id, s]) => ({
+        id,
+        title: s.title,
+        type: DiscoverSectionType.simpleCarousel,
+        hiddenByDefault: true,
+      })),
+      { id: "genres", title: "Genres", type: DiscoverSectionType.genres },
+      { id: "types", title: "Manhwa, Manhua & Manga", type: DiscoverSectionType.genres },
     ];
   }
 
@@ -160,13 +180,23 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
       };
     }
 
+    if (section.id === "genres") {
+      return tagRowItems(await this.fetchGenres(), (id): AsuraSearchMetadata => ({
+        genres: { [id]: "included" },
+      }));
+    }
+    if (section.id === "types") {
+      return tagRowItems(TYPES, (id): AsuraSearchMetadata => ({ type: [id] }));
+    }
+
     const page = metadata?.page ?? 1;
 
     const statusSection = STATUS_SECTIONS[section.id];
-    if (statusSection) {
+    const sortSection = SORT_SECTIONS[section.id];
+    if (statusSection || sortSection) {
       const res = await this.fetchSeriesPage(page, {
-        status: statusSection.status,
-        sort: "latest",
+        status: statusSection?.status,
+        sort: sortSection?.sort ?? "latest",
         order: "desc",
       });
       return {

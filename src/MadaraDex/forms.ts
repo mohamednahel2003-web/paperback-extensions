@@ -18,7 +18,10 @@ export type MadaraDexSearchMetadata = {
   nsfw?: string[];
 };
 
-const TYPES = ["Manga", "Manhwa", "Manhua", "Webtoon", "Other"].map((t) => ({ id: t, title: t }));
+export const TYPES = ["Manga", "Manhwa", "Manhua", "Webtoon", "Other"].map((t) => ({
+  id: t,
+  title: t,
+}));
 const STATUSES = [
   { id: "on-going", title: "Ongoing" },
   { id: "end", title: "Completed" },

@@ -145,3 +145,73 @@ export function registerRowLayoutCheck(suite: TestSuite, extension: DiscoverSect
     return `${first.id} -> ${report.join(", ")}`;
   }) as unknown as () => Promise<void>);
 }
+
+/** Taps the first bubble of every genre row and checks its search finds titles. */
+export function registerGenreRowsCheck(
+  suite: TestSuite,
+  extension: DiscoverSectionProviding & {
+    getSearchResults(
+      query: unknown,
+      metadata: unknown,
+      sort: unknown,
+    ): Promise<{ items: unknown[] }>;
+  },
+) {
+  suite.test("genreRows", (async () => {
+    const report: string[] = [];
+    for (const section of await extension.getDiscoverSections()) {
+      if (section.type !== 4) continue;
+      const items = (await extension.getDiscoverSectionItems(section, undefined)).items;
+      const first = items[0] as { name?: string; searchQuery?: unknown } | undefined;
+      expect(first?.searchQuery, `${section.id} has bubbles`).to.exist;
+      // The app sends the first sorting option, so do the same.
+      const sort = (await extension.getSortingOptions?.(first!.searchQuery))?.[0];
+      const results = await extension.getSearchResults(first!.searchQuery, undefined, sort);
+      expect(results.items.length, `${section.id}: ${first!.name}`).to.be.greaterThan(0);
+      report.push(
+        `${section.id}: ${items.length} bubbles, "${first!.name}" -> ${results.items.length}`,
+      );
+    }
+    return report.join(" | ") || "no genre rows";
+  }) as unknown as () => Promise<void>);
+}
+
+/** Turns on every extra row (hidden by default) and loads each one. */
+export function registerExtraRowsCheck(
+  suite: TestSuite,
+  extension: DiscoverSectionProviding & { getSettingsForm(): Promise<Form> },
+) {
+  suite.test("extraRows", (async () => {
+    const ids: string[] = [];
+    const visit = (form: Form, depth: number) => {
+      for (const section of form.getSections()) {
+        for (const item of (section as { items?: unknown[] }).items ?? []) {
+          const row = item as { id?: string; type?: string; form?: Form };
+          if (row.id?.startsWith("visible_")) ids.push(row.id.slice("visible_".length));
+          if (row.type === "navigationRow" && row.form && depth < 2) visit(row.form, depth + 1);
+        }
+      }
+    };
+    visit(await extension.getSettingsForm(), 0);
+    const before = new Set((await extension.getDiscoverSections()).map((s) => s.id));
+    Application.setState(ids, "home_rows_shown");
+    for (const key of ["tags_theme", "tags_format", "demographics"]) {
+      Application.setState(true, `${key}_enabled`);
+    }
+    const report: string[] = [];
+    try {
+      for (const section of await extension.getDiscoverSections()) {
+        if (before.has(section.id)) continue;
+        const items = (await extension.getDiscoverSectionItems(section, undefined)).items;
+        expect(items.length, section.id).to.be.greaterThan(0);
+        const first = items[0] as { title?: string; name?: string; subtitle?: string };
+        report.push(
+          `${section.title} (${items.length}): ${first.title ?? first.name} [${first.subtitle ?? ""}]`,
+        );
+      }
+    } finally {
+      Application.setState(undefined, "home_rows_shown");
+    }
+    return report.join(" | ") || "no extra rows";
+  }) as unknown as () => Promise<void>);
+}

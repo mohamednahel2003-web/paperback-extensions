@@ -36,8 +36,8 @@ import {
 
 export class SettingsForm extends Form {
   api: MangaDotApi;
-  rows: DiscoverSection[];
-  constructor(api: MangaDotApi, rows: DiscoverSection[] = []) {
+  rows: () => DiscoverSection[];
+  constructor(api: MangaDotApi, rows: () => DiscoverSection[] = () => []) {
     super();
     this.api = api;
     this.rows = rows;

@@ -25,6 +25,10 @@ export const DISCOVER_SECTIONS = {
   STATUS_ONGOING: "status_ongoing",
   STATUS_COMPLETED: "status_completed",
   STATUS_HIATUS: "status_hiatus",
+  GENRES: "tags_genre",
+  THEMES: "tags_theme",
+  FORMATS: "tags_format",
+  DEMOGRAPHICS: "demographics",
 };
 
 // Order mirrors the MangaDex website homepage.
@@ -38,6 +42,10 @@ export const DEFAULT_SECTION_ORDER = [
   DISCOVER_SECTIONS.STATUS_ONGOING,
   DISCOVER_SECTIONS.STATUS_COMPLETED,
   DISCOVER_SECTIONS.STATUS_HIATUS,
+  DISCOVER_SECTIONS.GENRES,
+  DISCOVER_SECTIONS.THEMES,
+  DISCOVER_SECTIONS.FORMATS,
+  DISCOVER_SECTIONS.DEMOGRAPHICS,
 ];
 
 // Bump when adding a new section so old saved orders reset.
@@ -128,7 +136,7 @@ export const setStatusHiatusEnabled = (v: boolean): void => setKey("status_hiatu
 export interface DiscoverSectionDefinition {
   id: string;
   title: string;
-  type: "prominentCarousel" | "chapterUpdates" | "simpleCarousel" | "featured";
+  type: "prominentCarousel" | "chapterUpdates" | "simpleCarousel" | "featured" | "genres";
   getEnabled: () => boolean;
   setEnabled: (value: boolean) => void;
 }
@@ -199,6 +207,20 @@ export const SECTION_DEFINITIONS: readonly DiscoverSectionDefinition[] = [
     getEnabled: getStatusHiatusEnabled,
     setEnabled: setStatusHiatusEnabled,
   },
+  ...(
+    [
+      [DISCOVER_SECTIONS.GENRES, "Genres", true],
+      [DISCOVER_SECTIONS.THEMES, "Themes", false],
+      [DISCOVER_SECTIONS.FORMATS, "Formats", false],
+      [DISCOVER_SECTIONS.DEMOGRAPHICS, "Demographics", false],
+    ] as const
+  ).map(([id, title, onByDefault]): DiscoverSectionDefinition => ({
+    id,
+    title,
+    type: "genres",
+    getEnabled: () => getKey(`${id}_enabled`, onByDefault),
+    setEnabled: (v: boolean) => setKey(`${id}_enabled`, v),
+  })),
 ];
 
 // ===== Languages and title display =====

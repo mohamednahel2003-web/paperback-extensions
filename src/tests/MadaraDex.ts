@@ -6,6 +6,8 @@ import {
   registerChapterListChecks,
   registerDiscoverCheck,
   registerHomeRowsCheck,
+  registerExtraRowsCheck,
+  registerGenreRowsCheck,
   registerRowLayoutCheck,
   registerSettingsCheck,
 } from "./chapterChecks.js";
@@ -24,6 +26,8 @@ export async function runTests(logger: TestLogger) {
 
   registerSettingsCheck(suite, MadaraDex);
   registerRowLayoutCheck(suite, MadaraDex);
+  registerGenreRowsCheck(suite, MadaraDex as never);
+  registerExtraRowsCheck(suite, MadaraDex as never);
 
   await suite.run();
 }

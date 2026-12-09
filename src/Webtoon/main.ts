@@ -19,7 +19,7 @@ import {
   type SourceManga,
 } from "@paperback/types";
 
-import { applyHomeRows, SourceSettingsForm, styleItems } from "../shared/settings";
+import { applyHomeRows, SourceSettingsForm, styleItems, tagRowItems } from "../shared/settings";
 import { WebtoonAdvancedSearchForm, WebtoonSettingForm } from "./forms";
 import type { SearchMetadata, Language } from "./models";
 import {
@@ -229,6 +229,27 @@ export class WebtoonExtention extends WebtoonInfra implements ExtensionImpl<type
     const [languagestr, sectionId] = section.id.split("-_-");
     const language = languagestr as Language;
 
+    if (sectionId === "genres" || sectionId === "canvas_genres") {
+      const canvas = sectionId === "canvas_genres";
+      const tags = await this.ExecRequest(
+        { url: `${BASE_URL}/${language}/${canvas ? "canvas" : "genres"}` },
+        ($) => (canvas ? this.parseCanvasGenres($) : this.parseGenres($)),
+      );
+      return tagRowItems(
+        tags
+          .filter((t) => t.id && t.title.toUpperCase() !== "ALL")
+          .map((t) => ({
+            id: t.id,
+            // "SLICE OF LIFE" -> "Slice Of Life"
+            title: t.title
+              .replace(/^Canvas - /, "")
+              .toLowerCase()
+              .replace(/(^|[\s/-])\p{L}/gu, (c) => c.toUpperCase()),
+          })),
+        (id): SearchMetadata => ({ genres: [id], languages: [language] }),
+      );
+    }
+
     switch (sectionId) {
       case "trending":
         result = await this.getTrendingTitles(language, metadata);
@@ -307,8 +328,18 @@ export class WebtoonExtention extends WebtoonInfra implements ExtensionImpl<type
         title: `${titleBegin}Completed`,
         type: DiscoverSectionType.simpleCarousel,
       },
+      {
+        id: `${idBegin}genres`,
+        title: `${titleBegin}Genres`,
+        type: DiscoverSectionType.genres,
+      },
       ...(this.canvasWanted
         ? [
+            {
+              id: `${idBegin}canvas_genres`,
+              title: `${titleBegin}Canvas Genres`,
+              type: DiscoverSectionType.genres,
+            },
             {
               id: `${idBegin}canvas_recommended`,
               title: `${titleBegin}Canvas Recommended`,
