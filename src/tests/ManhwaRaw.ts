@@ -2,7 +2,7 @@ import { type TestLogger } from "@paperback/types";
 
 import { ManhwaRaw } from "../ManhwaRaw/main.js";
 import sourceInfo from "../ManhwaRaw/pbconfig.js";
-import { registerSettingsCheck } from "./chapterChecks.js";
+import { registerRowLayoutCheck, registerSettingsCheck } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -15,6 +15,7 @@ export async function runTests(logger: TestLogger) {
   });
 
   registerSettingsCheck(suite, ManhwaRaw);
+  registerRowLayoutCheck(suite, ManhwaRaw);
 
   await suite.run();
 }

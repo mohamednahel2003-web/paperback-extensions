@@ -14,8 +14,9 @@ import {
   SelectRow,
   ToggleRow,
 } from "@paperback/types";
+import type { DiscoverSection } from "@paperback/types";
 
-import { showRating } from "../../shared/settings";
+import { RowLayoutForm, showRating } from "../../shared/settings";
 import { ADULT_FILTER, discoverySections, ORIGIN } from "../models";
 import type { MangaDotApi } from "../network";
 import {
@@ -35,9 +36,11 @@ import {
 
 export class SettingsForm extends Form {
   api: MangaDotApi;
-  constructor(api: MangaDotApi) {
+  rows: DiscoverSection[];
+  constructor(api: MangaDotApi, rows: DiscoverSection[] = []) {
     super();
     this.api = api;
+    this.rows = rows;
   }
   override getSections() {
     const filters = getFilters();
@@ -151,6 +154,11 @@ export class SettingsForm extends Form {
             title: "Home rows",
             subtitle: "Reorder, or swipe a row to hide it",
             form: new EditableListTestForm(),
+          }),
+          NavigationRow("row_layouts", {
+            title: "Row layouts",
+            subtitle: "Featured, large or small covers, per row",
+            form: new RowLayoutForm(this.rows),
           }),
         ],
       ),

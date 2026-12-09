@@ -25,7 +25,7 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
-import { applyHomeRows, SourceSettingsForm, withDefaultSort } from "../shared/settings";
+import { applyHomeRows, SourceSettingsForm, withDefaultSort, styleItems } from "../shared/settings";
 import type { basePbConfig } from "./config";
 import { getUsePostIds, MadaraSearchForm, MadaraSettings } from "./forms";
 import { SORTING_OPTIONS, STATUS_SECTIONS, type MadaraSearchMetadata } from "./models";
@@ -350,6 +350,13 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   }
 
   async getDiscoverSectionItems(
+    section: DiscoverSection,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    return styleItems(section, await this.loadSectionItems(section, metadata));
+  }
+
+  private async loadSectionItems(
     section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {

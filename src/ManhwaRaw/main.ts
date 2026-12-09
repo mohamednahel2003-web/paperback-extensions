@@ -23,7 +23,7 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 
-import { applyHomeRows, SourceSettingsForm } from "../shared/settings";
+import { applyHomeRows, SourceSettingsForm, styleItems } from "../shared/settings";
 import { DOMAIN, hasNextPage, parseCards, parseChapters, parseMangaDetails } from "./parsers";
 import type pbconfig from "./pbconfig";
 
@@ -119,6 +119,13 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async getDiscoverSectionItems(
+    section: DiscoverSection,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    return styleItems(section, await this.loadSectionItems(section, metadata));
+  }
+
+  private async loadSectionItems(
     _section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {

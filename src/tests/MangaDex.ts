@@ -2,7 +2,11 @@ import { type TestLogger } from "@paperback/types";
 
 import { MangaDex } from "../MangaDex/main.js";
 import sourceInfo from "../MangaDex/pbconfig.js";
-import { registerHomeRowsCheck, registerSettingsCheck } from "./chapterChecks.js";
+import {
+  registerHomeRowsCheck,
+  registerRowLayoutCheck,
+  registerSettingsCheck,
+} from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -18,6 +22,7 @@ export async function runTests(logger: TestLogger) {
   registerHomeRowsCheck(suite, MangaDex);
 
   registerSettingsCheck(suite, MangaDex);
+  registerRowLayoutCheck(suite, MangaDex);
 
   await suite.run();
 }

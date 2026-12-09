@@ -30,6 +30,7 @@ import {
   SourceSettingsForm,
   subtitleWith,
   withDefaultSort,
+  styleItems,
 } from "../shared/settings";
 import { MadaraDexSearchForm, type MadaraDexSearchMetadata } from "./forms";
 import {
@@ -136,6 +137,13 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async getDiscoverSectionItems(
+    section: DiscoverSection,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    return styleItems(section, await this.loadSectionItems(section, metadata));
+  }
+
+  private async loadSectionItems(
     section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {

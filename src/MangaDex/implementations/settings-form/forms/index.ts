@@ -10,6 +10,8 @@ import {
   type ListSectionElement,
 } from "@paperback/types";
 
+import { RowLayoutForm } from "../../../../shared/settings";
+import { allDiscoverRows } from "../../discover-section/main";
 import { resetAllSettings } from "../../shared/state";
 import { resetTagCache } from "../../shared/tags";
 import { ContentSettingsForm } from "./content-settings";
@@ -34,6 +36,11 @@ export class MangaDexSettingsForm extends Form {
       NavigationRow("discover_settings", {
         title: "Home",
         form: new DiscoverSettingsForm(),
+      }),
+      NavigationRow("row_layouts", {
+        title: "Row layouts",
+        subtitle: "Featured, large or small covers, per row",
+        form: new RowLayoutForm(allDiscoverRows()),
       }),
       NavigationRow("content_settings", {
         title: "Content",

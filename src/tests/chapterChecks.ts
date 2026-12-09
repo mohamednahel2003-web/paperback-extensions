@@ -114,3 +114,34 @@ export function registerSettingsCheck(
     return `pages: ${titles.join(", ")}`;
   }) as unknown as () => Promise<void>);
 }
+
+/** Switches the first row to each layout and checks the items come back in that layout. */
+export function registerRowLayoutCheck(suite: TestSuite, extension: DiscoverSectionProviding) {
+  suite.test("rowLayouts", (async () => {
+    const report: string[] = [];
+    const first = (await extension.getDiscoverSections()).find((s) => s.type !== 4);
+    if (!first) return "no rows";
+    const wanted = {
+      0: "featuredCarouselItem",
+      1: "simpleCarouselItem",
+      2: "prominentCarouselItem",
+    };
+    try {
+      for (const [type, itemType] of Object.entries(wanted)) {
+        Application.setState({ [first.id]: Number(type) }, "home_rows_layout");
+        const row = (await extension.getDiscoverSections()).find((s) => s.id === first.id)!;
+        expect(row.type, "row type").to.equal(Number(type));
+        const items = (await extension.getDiscoverSectionItems(row, undefined)).items;
+        expect(
+          items.every((i) => i.type === itemType),
+          `${first.id} as ${itemType}`,
+        ).to.be.true;
+        const sample = items[0] as { title?: string; summary?: string };
+        report.push(`${itemType}: ${items.length}${sample.summary ? " (summary)" : ""}`);
+      }
+    } finally {
+      Application.setState(undefined, "home_rows_layout");
+    }
+    return `${first.id} -> ${report.join(", ")}`;
+  }) as unknown as () => Promise<void>);
+}

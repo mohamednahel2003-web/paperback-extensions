@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * Settings shared by every extension in this repo:
- *  - Home rows: show / hide and reorder the rows on the source's home page.
+ *  - Home rows: show / hide and reorder the rows on the source's home page, and pick
+ *    each row's layout (featured, large covers, small covers, chapter updates).
  *  - Display & search: show the rating (or likes / favourites) next to the latest
  *    chapter, and pick the sort order search opens with.
  *
@@ -10,6 +11,7 @@
 
 import {
   ButtonRow,
+  DiscoverSectionType,
   Form,
   LabelRow,
   NavigationRow,
@@ -17,6 +19,8 @@ import {
   SelectRow,
   ToggleRow,
   type DiscoverSection,
+  type DiscoverSectionItem,
+  type PagedResults,
   type FormItemElement,
   type FormSectionElement,
   type SortingOption,
@@ -24,6 +28,7 @@ import {
 
 const ORDER_KEY = "home_rows_order";
 const HIDDEN_KEY = "home_rows_hidden";
+const LAYOUT_KEY = "home_rows_layout";
 const RATING_KEY = "show_rating";
 const SORT_KEY = "default_sort";
 
@@ -47,10 +52,154 @@ function orderedRows(rows: readonly DiscoverSection[]): DiscoverSection[] {
     .map((x) => x.row);
 }
 
-/** The rows to show on the home page: saved order, hidden rows removed. */
+/** The rows to show on the home page: saved order and layouts, hidden rows removed. */
 export function applyHomeRows(rows: readonly DiscoverSection[]): DiscoverSection[] {
   const hidden = new Set(readStringArray(HIDDEN_KEY));
-  return orderedRows(rows).filter((row) => !hidden.has(row.id));
+  return withLayouts(orderedRows(rows).filter((row) => !hidden.has(row.id)));
+}
+
+// ---- Row layouts ----
+
+const LAYOUT_NAMES: Partial<Record<DiscoverSectionType, string>> = {
+  [DiscoverSectionType.featured]: "Featured (wide cards)",
+  [DiscoverSectionType.prominentCarousel]: "Large covers",
+  [DiscoverSectionType.simpleCarousel]: "Small covers",
+  [DiscoverSectionType.chapterUpdates]: "Chapter updates (list)",
+};
+
+function savedLayouts(): Record<string, number> {
+  const value = Application.getState(LAYOUT_KEY) as unknown;
+  return value && typeof value === "object" ? (value as Record<string, number>) : {};
+}
+
+/** The layouts a row can use. Genre rows keep theirs; only chapter rows can be a chapter list. */
+function layoutChoices(row: DiscoverSection): DiscoverSectionType[] {
+  if (row.type === DiscoverSectionType.genres) return [];
+  const choices = [
+    DiscoverSectionType.featured,
+    DiscoverSectionType.prominentCarousel,
+    DiscoverSectionType.simpleCarousel,
+  ];
+  if (row.type === DiscoverSectionType.chapterUpdates) {
+    choices.push(DiscoverSectionType.chapterUpdates);
+  }
+  return choices;
+}
+
+/** The rows with the user's chosen layouts. */
+export function withLayouts(rows: readonly DiscoverSection[]): DiscoverSection[] {
+  const layouts = savedLayouts();
+  return rows.map((row) => {
+    const chosen = layouts[row.id];
+    return chosen !== undefined && layoutChoices(row).includes(chosen)
+      ? { ...row, type: chosen }
+      : row;
+  });
+}
+
+const LONG_TITLE = 40;
+
+/**
+ * Converts a row's items to the row's (possibly user-chosen) layout. Featured cards with a
+ * long title also get the full title as their summary, so the card isn't cut at two lines.
+ */
+export function styleItems(
+  section: DiscoverSection,
+  result: PagedResults<DiscoverSectionItem>,
+): PagedResults<DiscoverSectionItem> {
+  return { ...result, items: result.items.map((item) => styleItem(section.type, item)) };
+}
+
+function styleItem(type: DiscoverSectionType, item: DiscoverSectionItem): DiscoverSectionItem {
+  if (item.type === "genresCarouselItem") return item;
+  const base = {
+    mangaId: item.mangaId,
+    imageUrl: item.imageUrl,
+    title: item.title,
+    metadata: item.metadata,
+    contentRating: item.contentRating,
+  };
+  const label = item.type === "featuredCarouselItem" ? item.supertitle : item.subtitle;
+  switch (type) {
+    case DiscoverSectionType.featured: {
+      const featured =
+        item.type === "featuredCarouselItem"
+          ? item
+          : { ...base, type: "featuredCarouselItem" as const, supertitle: label };
+      return !featured.summary && featured.title.length > LONG_TITLE
+        ? { ...featured, summary: featured.title }
+        : featured;
+    }
+    case DiscoverSectionType.prominentCarousel:
+      return { ...base, type: "prominentCarouselItem", subtitle: label };
+    case DiscoverSectionType.simpleCarousel:
+      return { ...base, type: "simpleCarouselItem", subtitle: label };
+    default:
+      return item;
+  }
+}
+
+/** Settings page: one layout picker per row. */
+export class RowLayoutForm extends Form {
+  constructor(private readonly rows: readonly DiscoverSection[]) {
+    super();
+    const self = this as unknown as Record<string, unknown>;
+    rows.forEach((row, i) => {
+      self[`layout_${i}`] = async (value: string[]): Promise<void> => {
+        const layouts = savedLayouts();
+        const chosen = Number(value[0]);
+        if (value[0] === undefined || chosen === row.type) delete layouts[row.id];
+        else layouts[row.id] = chosen;
+        Application.setState(layouts, LAYOUT_KEY);
+        Application.invalidateDiscoverSections();
+      };
+    });
+  }
+
+  async reset(): Promise<void> {
+    Application.setState(undefined, LAYOUT_KEY);
+    Application.invalidateDiscoverSections();
+    this.reloadForm();
+  }
+
+  override getSections(): FormSectionElement<unknown>[] {
+    const layouts = savedLayouts();
+    const selector = (name: string) => Application.Selector(this as never, name as never) as never;
+    const pickers: FormItemElement<unknown>[] = [];
+    this.rows.forEach((row, i) => {
+      const choices = layoutChoices(row);
+      if (!choices.length) return;
+      const current = choices.includes(layouts[row.id]!) ? layouts[row.id]! : row.type;
+      pickers.push(
+        SelectRow(`layout_${row.id}`, {
+          title: row.title,
+          layout: "list",
+          value: [String(current)],
+          items: choices.map((t) => ({
+            id: String(t),
+            title: `${LAYOUT_NAMES[t]}${t === row.type ? " (default)" : ""}`,
+          })),
+          minItemCount: 1,
+          maxItemCount: 1,
+          onValueChange: selector(`layout_${i}`),
+        }),
+      );
+    });
+    return [
+      Section(
+        {
+          id: "layouts",
+          header: "Row layouts",
+          footer:
+            "Small covers also make the row's full list (the arrow) a cover grid. Genre rows keep their layout.",
+        },
+        pickers,
+      ),
+      Section("reset_layouts", [
+        ButtonRow("reset", { title: "Reset layouts to default", onSelect: selector("reset") }),
+      ]),
+    ];
+  }
 }
 
 class HomeRowsForm extends Form {
@@ -226,6 +375,11 @@ export class SourceSettingsForm extends Form {
           title: "Home rows",
           subtitle: "Show, hide and reorder",
           form: new HomeRowsForm(this.opts.rows),
+        }),
+        NavigationRow("row_layouts", {
+          title: "Row layouts",
+          subtitle: "Featured, large or small covers, per row",
+          form: new RowLayoutForm(this.opts.rows),
         }),
         ...(hasDisplay
           ? [

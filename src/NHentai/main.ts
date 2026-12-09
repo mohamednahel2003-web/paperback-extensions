@@ -30,7 +30,13 @@ import {
   type Tag,
 } from "@paperback/types";
 
-import { applyHomeRows, compactNumber, SourceSettingsForm, subtitleWith } from "../shared/settings";
+import {
+  applyHomeRows,
+  compactNumber,
+  SourceSettingsForm,
+  subtitleWith,
+  styleItems,
+} from "../shared/settings";
 import type pbconfig from "./pbconfig";
 import {
   getExtraArgs,
@@ -205,6 +211,13 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async getDiscoverSectionItems(
+    section: DiscoverSection,
+    metadata: Metadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    return styleItems(section, await this.loadSectionItems(section, metadata));
+  }
+
+  private async loadSectionItems(
     section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {

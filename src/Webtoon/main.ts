@@ -19,7 +19,7 @@ import {
   type SourceManga,
 } from "@paperback/types";
 
-import { applyHomeRows, SourceSettingsForm } from "../shared/settings";
+import { applyHomeRows, SourceSettingsForm, styleItems } from "../shared/settings";
 import { WebtoonAdvancedSearchForm, WebtoonSettingForm } from "./forms";
 import type { SearchMetadata, Language } from "./models";
 import {
@@ -215,6 +215,13 @@ export class WebtoonExtention extends WebtoonInfra implements ExtensionImpl<type
   }
 
   async getDiscoverSectionItems(
+    section: DiscoverSection,
+    metadata: WebtoonsSearchingMetadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    return styleItems(section, await this.loadSectionItems(section, metadata));
+  }
+
+  private async loadSectionItems(
     section: DiscoverSection,
     metadata: WebtoonsSearchingMetadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {

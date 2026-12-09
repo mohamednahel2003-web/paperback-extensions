@@ -22,6 +22,7 @@ import {
   type UpdateManager,
 } from "@paperback/types";
 
+import { styleItems, withLayouts } from "../shared/settings";
 import MangaDotAdvancedSearchForm from "./forms/search";
 import { SettingsForm } from "./forms/settings";
 import { DOMAIN, type PageMetadata, type SearchMetadata } from "./models";
@@ -58,7 +59,7 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
 
   async getSettingsForm(): Promise<Form> {
     await checkFilters(this.api);
-    return new SettingsForm(this.api);
+    return new SettingsForm(this.api, Object.values(this.allSections()));
   }
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
@@ -84,7 +85,17 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
-    const allSections: Record<string, DiscoverSection> = {
+    const allSections = this.allSections();
+    return withLayouts(
+      getDiscoverySectionsOrder()
+        .map((key) => allSections[key.id])
+        .filter((s): s is DiscoverSection => Boolean(s)),
+    );
+  }
+
+  /** Every home row in its default layout. */
+  allSections(): Record<string, DiscoverSection> {
+    return {
       most_viewed: {
         id: "most_viewed",
         title: "Most Viewed",
@@ -142,9 +153,6 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
         type: DiscoverSectionType.genres,
       },
     };
-    return getDiscoverySectionsOrder()
-      .map((key) => allSections[key.id])
-      .filter((s): s is DiscoverSection => Boolean(s));
   }
 
   async processTitlesForUpdates(
@@ -158,6 +166,13 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
   }
 
   async getDiscoverSectionItems(
+    section: DiscoverSection,
+    metadata: PageMetadata | undefined,
+  ): Promise<PagedResults<DiscoverSectionItem>> {
+    return styleItems(section, await this.loadSectionItems(section, metadata));
+  }
+
+  private async loadSectionItems(
     section: DiscoverSection,
     metadata: PageMetadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {

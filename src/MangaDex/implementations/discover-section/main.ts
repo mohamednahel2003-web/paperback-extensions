@@ -8,6 +8,7 @@ import {
   type PagedResults,
 } from "@paperback/types";
 
+import { styleItems, withLayouts } from "../../../shared/settings";
 import { fetchJSON } from "../../services/network";
 import { ensureCuratedListIds, fetchCustomListMangaIds } from "../shared/curated-lists";
 import type {
@@ -150,7 +151,20 @@ function toCarouselItems<T extends "prominentCarouselItem" | "simpleCarouselItem
   }));
 }
 
+/** Every home row in its default layout, for the Row layouts settings page. */
+export function allDiscoverRows(): DiscoverSection[] {
+  return SECTION_DEFINITIONS.map((d) => ({
+    id: d.id,
+    title: d.title,
+    type: SECTION_TYPE_MAP[d.type]!,
+  }));
+}
+
 export async function getDiscoverSections(): Promise<DiscoverSection[]> {
+  return withLayouts(await enabledDiscoverSections());
+}
+
+async function enabledDiscoverSections(): Promise<DiscoverSection[]> {
   const sectionOrder = getDiscoverSectionOrder();
   const definitionsById = new Map(SECTION_DEFINITIONS.map((s) => [s.id, s]));
   const sections: DiscoverSection[] = [];
@@ -168,6 +182,13 @@ export async function getDiscoverSections(): Promise<DiscoverSection[]> {
 }
 
 export async function getDiscoverSectionItems(
+  section: DiscoverSection,
+  metadata: Metadata | undefined,
+): Promise<PagedResults<DiscoverSectionItem>> {
+  return styleItems(section, await loadSectionItems(section, metadata));
+}
+
+async function loadSectionItems(
   section: DiscoverSection,
   metadata: Metadata | undefined,
 ): Promise<PagedResults<DiscoverSectionItem>> {
