@@ -197,9 +197,11 @@ export class NHentaiExtension implements ExtensionImpl<typeof pbconfig> {
         title: this.listTitle(g),
         contentRating: ContentRating.ADULT,
       };
+      // Galleries are always a single chapter, so show the page count instead.
+      const pages = g.num_pages ? `${g.num_pages} pages` : undefined;
       return section.type === DiscoverSectionType.featured
-        ? { ...base, type: "featuredCarouselItem" }
-        : { ...base, type: "simpleCarouselItem" };
+        ? { ...base, type: "featuredCarouselItem", supertitle: pages }
+        : { ...base, type: "simpleCarouselItem", subtitle: pages };
     });
     return { items, metadata: this.next(page, data) };
   }

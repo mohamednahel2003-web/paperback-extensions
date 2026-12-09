@@ -42,6 +42,10 @@ class ToonilyExtension extends MadaraGeneric {
       urlBuilder.setQueryItem("op", "1");
     }
 
+    (query.metadata?.statuses ?? []).forEach((status, i) =>
+      urlBuilder.setQueryItem(`status[${i}]`, status),
+    );
+
     if (sortingOption && sortingOption.id !== "relevance") {
       urlBuilder.setQueryItem("m_orderby", sortingOption.id);
     }

@@ -348,14 +348,16 @@ export class MadaraParser {
       const title: string = $("a", obj).attr("title") ?? "";
       const image: string = encodeURI(await this.getImageSrc($("img", obj), source));
       const rating: string = $(source.searchRatingSelector, obj).text().trim() ?? "";
-      const subtitle: string = $("span.font-meta.chapter", obj).text().trim();
+      const subtitle: string = $("span.font-meta.chapter", obj).first().text().trim();
+      const postId = $("[data-post-id]", obj).first().attr("data-post-id") ?? "";
 
       results.push({
         slug: slug,
+        postId: /^\d+$/.test(postId) ? postId : "",
         image: image,
         title: Application.decodeHTMLEntities(title),
         subtitle: Application.decodeHTMLEntities(
-          subtitle ? `${subtitle} | ⭐${rating}` : `⭐${rating}`,
+          [subtitle, rating ? `⭐${rating}` : ""].filter(Boolean).join(" | "),
         ),
       });
     }

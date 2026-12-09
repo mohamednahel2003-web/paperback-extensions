@@ -6,7 +6,7 @@ import { ContentRating, SourceIntents, type ExtensionInfo } from "@paperback/typ
 export default {
   name: "AsuraScans",
   description: "Extension that pulls content from asurascans.com.",
-  version: "1.1.1",
+  version: "1.2.0",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -6,7 +6,7 @@ import { ContentRating, SourceIntents, type ExtensionInfo } from "@paperback/typ
 export default {
   name: "ManhwaRaw",
   description: "Extension that pulls content from manhwa-raw.com.",
-  version: "2.0.0",
+  version: "2.1.0",
   icon: "icon.png",
   language: "ko",
   contentRating: ContentRating.ADULT,

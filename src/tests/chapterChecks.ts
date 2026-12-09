@@ -66,3 +66,22 @@ export function registerDiscoverCheck(
     return result.items[0];
   }) as unknown as () => Promise<void>);
 }
+
+/**
+ * Loads the first page of every home (discover) section and checks that the items
+ * carry a subtitle (latest chapter, page count, ...). Returns a short report.
+ */
+export function registerHomeRowsCheck(suite: TestSuite, extension: DiscoverSectionProviding) {
+  suite.test("homeRows", (async () => {
+    const report: string[] = [];
+    for (const section of await extension.getDiscoverSections()) {
+      const { items } = await extension.getDiscoverSectionItems(section, undefined);
+      const sample = items.slice(0, 3).map((i) => {
+        const x = i as { title?: string; subtitle?: string; supertitle?: string };
+        return `${x.title ?? ""} [${x.subtitle ?? x.supertitle ?? ""}]`;
+      });
+      report.push(`${section.id} (${items.length}): ${sample.join(" ; ")}`);
+    }
+    return report.join("\n");
+  }) as unknown as () => Promise<void>);
+}

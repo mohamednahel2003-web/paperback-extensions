@@ -27,7 +27,7 @@ import * as cheerio from "cheerio";
 
 import type { basePbConfig } from "./config";
 import { getUsePostIds, MadaraSearchForm, MadaraSettings } from "./forms";
-import { SORTING_OPTIONS, type MadaraSearchMetadata } from "./models";
+import { SORTING_OPTIONS, STATUS_SECTIONS, type MadaraSearchMetadata } from "./models";
 import { MadaraInterceptor } from "./network";
 import { MadaraParser } from "./parsers";
 
@@ -52,6 +52,8 @@ export interface GenericParams {
   userAgent?: string;
   /** Max requests per second (default 20). Lower values trigger fewer Cloudflare checks. */
   requestsPerSecond?: number;
+  /** Add Ongoing / Completed / On Hiatus home rows from the status filter (default true). */
+  statusSections?: boolean;
 }
 
 type Metadata = {
@@ -153,6 +155,8 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
 
   globalRateLimiter: BasicRateLimiter;
 
+  readonly statusSections: boolean;
+
   parser: MadaraParser;
 
   requestManager: PaperbackInterceptor;
@@ -180,6 +184,7 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
     this.parser = params.parser ?? new MadaraParser();
     this.requestManager = params.requestManager ?? new MadaraInterceptor("main", this);
     this.userAgent = params.userAgent;
+    this.statusSections = params.statusSections ?? true;
     this.globalRateLimiter = new BasicRateLimiter("ratelimiter", {
       numberOfRequests: params.requestsPerSecond ?? 20,
       bufferInterval: 1,
@@ -324,6 +329,13 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
         title: "Most Popular",
         type: DiscoverSectionType.simpleCarousel,
       },
+      ...(this.statusSections
+        ? STATUS_SECTIONS.map((s) => ({
+            id: `status_${s.value}`,
+            title: s.title,
+            type: DiscoverSectionType.simpleCarousel,
+          }))
+        : []),
     ];
   }
 
@@ -333,6 +345,25 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
   ): Promise<PagedResults<DiscoverSectionItem>> {
     let param = "";
     const page = metadata?.page ?? 1;
+
+    // Status rows reuse the search page with Madara's status[] filter, newest first.
+    if (section.id.startsWith("status_")) {
+      const results = await this.getSearchResults(
+        { title: "", metadata: { statuses: [section.id.slice("status_".length)] } },
+        metadata,
+        { id: "latest", label: "Latest" },
+      );
+      return {
+        items: results.items.map((item): DiscoverSectionItem => ({
+          type: "simpleCarouselItem",
+          mangaId: item.mangaId,
+          imageUrl: item.imageUrl,
+          title: item.title,
+          subtitle: item.subtitle,
+        })),
+        metadata: results.metadata,
+      };
+    }
 
     switch (section.id) {
       case "new_series":
@@ -411,7 +442,10 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
     const usePostIds = getUsePostIds(this.usePostIds);
     const items: SearchResultItem[] = await Promise.all(
       results.map(async (result) => ({
-        mangaId: usePostIds ? (await this.getPostAndSlug(result.slug)).postId : result.slug,
+        // Cards carry data-post-id; use it to skip one lookup request per result.
+        mangaId: usePostIds
+          ? result.postId || (await this.getPostAndSlug(result.slug)).postId
+          : result.slug,
         imageUrl: result.image,
         title: result.title,
         subtitle: result.subtitle,
@@ -454,6 +488,10 @@ export abstract class MadaraGeneric implements ExtensionImpl<typeof basePbConfig
       genreFilters.forEach((genre, i) => urlBuilder.setQueryItem(`genre[${i}]`, genre));
       urlBuilder.setQueryItem("op", "1");
     }
+
+    (query.metadata?.statuses ?? []).forEach((status, i) =>
+      urlBuilder.setQueryItem(`status[${i}]`, status),
+    );
 
     if (sortingOption && sortingOption.id !== "relevance") {
       urlBuilder.setQueryItem("m_orderby", sortingOption.id);

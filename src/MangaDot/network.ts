@@ -29,6 +29,7 @@ import {
   type SearchSuggestionsResponse,
   type Volumes,
 } from "./models";
+import { latestChapterLabel } from "./parsers";
 import {
   defaultMetadata,
   deNormalizeId,
@@ -157,6 +158,22 @@ export class MangaDotApi {
         origin: getSectionContentTypes().join(",").replaceAll("&", ","),
         adult: getShowAdultStatus(),
         page: page.toString(),
+      },
+    };
+    return this.buildApiRequest<SearchResponse>(params);
+  }
+
+  /** Titles with one status ("Ongoing", "Completed", "Hiatus"), most recently updated first. */
+  getStatusSection(status: string, page: number): Promise<SearchResponse> {
+    const params: ApiRequestConfig = {
+      path: ["api", "search"],
+      query: {
+        page: page.toString(),
+        origin: getSectionContentTypes().join(",").replaceAll("&", ","),
+        status,
+        sortBy: "latest",
+        sortOrder: "desc",
+        adult: getShowAdultStatus(),
       },
     };
     return this.buildApiRequest<SearchResponse>(params);
@@ -318,7 +335,7 @@ export class MangaDotApi {
       items: mangas.items.map((manga) => ({
         mangaId: manga.id.toString(),
         title: manga.title,
-        subtitle: `Ch. ${manga.chapter_count} | ★ ${manga.avg_rating}`,
+        subtitle: latestChapterLabel(manga),
         imageUrl: `${DOMAIN}${manga.photo}`,
         contentRating: manga.is_blurworthy ? ContentRating.ADULT : ContentRating.EVERYONE,
       })),

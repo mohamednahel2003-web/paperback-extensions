@@ -110,6 +110,21 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
         title: "Recently Added",
         type: getRangeStatus() ? DiscoverSectionType.genres : DiscoverSectionType.simpleCarousel,
       },
+      status_Ongoing: {
+        id: "status_Ongoing",
+        title: "Ongoing",
+        type: DiscoverSectionType.simpleCarousel,
+      },
+      status_Completed: {
+        id: "status_Completed",
+        title: "Completed",
+        type: DiscoverSectionType.simpleCarousel,
+      },
+      status_Hiatus: {
+        id: "status_Hiatus",
+        title: "On Hiatus",
+        type: DiscoverSectionType.simpleCarousel,
+      },
 
       genres: {
         id: "genres",
@@ -169,6 +184,10 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
       }
     }
     const page = metadata?.page ?? 1;
+    if (section.id.startsWith("status_")) {
+      const response = await this.api.getStatusSection(section.id.slice("status_".length), page);
+      return parseSection(response, page, "simpleCarouselItem");
+    }
     const sectionElements = await this.api.getSection(section.id, page);
     const itemTypes: Record<string, SectionItemType> = {
       most_viewed: "featuredCarouselItem",

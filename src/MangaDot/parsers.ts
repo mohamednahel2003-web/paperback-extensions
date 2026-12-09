@@ -113,6 +113,15 @@ export const parseChapters = (
   });
 };
 
+/** "Ch. 1201 | ★ 9.3": the latest chapter number (what the app shows on the home rows). */
+export const latestChapterLabel = (item: MangaSectionItem | MangaData): string => {
+  const chapter = item.latest_chapter_number ?? (item.chapter_count ? item.chapter_count : null);
+  const parts: string[] = [];
+  if (chapter != null && chapter !== "") parts.push(`Ch. ${chapter}`);
+  if (item.avg_rating != null) parts.push(`★ ${item.avg_rating}`);
+  return parts.join(" | ");
+};
+
 export const parseSearch = (
   results: SearchResponse,
   metadata: PageMetadata | undefined,
@@ -123,7 +132,7 @@ export const parseSearch = (
     searchResults.push({
       mangaId: result.id.toString(),
       title: result.title,
-      subtitle: getArrayAuthor(result),
+      subtitle: latestChapterLabel(result),
       imageUrl: `${DOMAIN}${result.photo}`,
       contentRating: getRating(result),
     });
@@ -203,9 +212,7 @@ export const parseSection = (
         return {
           ...base,
           type,
-          subtitle: isMangaData
-            ? getArrayAuthor(item as MangaData)
-            : `Ch. ${item.latest_chapter_number} | ★ ${item.avg_rating}`,
+          subtitle: latestChapterLabel(item),
           chapterId: item.latest_chapter_number ?? "",
           publishDate: getDate(item.last_chapter_date),
         };
@@ -213,9 +220,7 @@ export const parseSection = (
         return {
           ...base,
           type,
-          supertitle: isMangaData
-            ? getArrayAuthor(item as MangaData)
-            : `Ch. ${item.latest_chapter_number} | ★ ${item.avg_rating}`,
+          supertitle: latestChapterLabel(item),
           summary: isMangaData ? (item as MangaData).description : "",
           infoItems: itemInfoElements,
         };
@@ -223,17 +228,13 @@ export const parseSection = (
         return {
           ...base,
           type,
-          subtitle: isMangaData
-            ? getArrayAuthor(item as MangaData)
-            : `Ch. ${item.latest_chapter_number} | ★ ${item.avg_rating}`,
+          subtitle: latestChapterLabel(item),
         };
       default:
         return {
           ...base,
           type: "simpleCarouselItem",
-          subtitle: isMangaData
-            ? getArrayAuthor(item as MangaData)
-            : `Ch. ${item.latest_chapter_number} | ★ ${item.avg_rating}`,
+          subtitle: latestChapterLabel(item),
         };
     }
   });

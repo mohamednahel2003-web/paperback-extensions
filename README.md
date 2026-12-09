@@ -11,6 +11,8 @@ Paperback 0.9 extensions, built on the [Inkdex](https://github.com/inkdex) templ
 | ToonGod    | [toongod.org](https://www.toongod.org)   | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), tuned to trigger fewer Cloudflare checks |
 | MangaDot   | [mangadot.net](https://mangadot.net)     | 0.9 extension from [inkdex/general-extensions](https://github.com/inkdex/general-extensions)                                         |
 | ManhwaRaw  | [manhwa-raw.com](https://manhwa-raw.com) | 0.9 extension from [inkdex/madara-extensions](https://github.com/inkdex/madara-extensions), rewritten for the site's new search      |
+| MangaDex   | [mangadex.org](https://mangadex.org)     | 0.9 extension from [inkdex/general-extensions](https://github.com/inkdex/general-extensions)                                         |
+| Webtoon    | [webtoons.com](https://www.webtoons.com) | 0.9 extension from [inkdex/general-extensions](https://github.com/inkdex/general-extensions)                                         |
 
 ## Installation
 
@@ -21,6 +23,10 @@ https://mohamednahel2003-web.github.io/paperback-extensions/0.9/stable
 ```
 
 ## Notes
+
+- **Home rows**: every source except Webtoon shows the latest chapter on its home rows
+  (nhentai shows the page count). Asura, MadaraDex, MangaDot, MangaDex, Toonily and
+  ToonGod also have Ongoing, Completed and On Hiatus rows.
 
 - **MadaraDex**: browsing, search, details and the full chapter list (with real release
   dates and a stable order) work. Chapter images are protected by the site (browser

@@ -40,6 +40,13 @@ import {
 import { AsuraInterceptor, buildUrl, fetchCollection, fetchJSON } from "./network";
 import pbconfig from "./pbconfig";
 
+/** Home rows filtered by series status (section id -> API status). */
+const STATUS_SECTIONS: Record<string, { status: string; title: string }> = {
+  status_ongoing: { status: "ongoing", title: "Ongoing" },
+  status_completed: { status: "completed", title: "Completed" },
+  status_hiatus: { status: "hiatus", title: "On Hiatus" },
+};
+
 const TRENDING_SECTIONS: Record<string, string> = {
   trending: "trending",
   weekly: "week",
@@ -84,6 +91,11 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
       { id: "weekly", title: "Popular This Week", type: DiscoverSectionType.prominentCarousel },
       { id: "monthly", title: "Popular This Month", type: DiscoverSectionType.simpleCarousel },
       { id: "all_time", title: "Popular All Time", type: DiscoverSectionType.simpleCarousel },
+      ...Object.entries(STATUS_SECTIONS).map(([id, s]) => ({
+        id,
+        title: s.title,
+        type: DiscoverSectionType.simpleCarousel,
+      })),
     ];
   }
 
@@ -120,6 +132,26 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
     }
 
     const page = metadata?.page ?? 1;
+
+    const statusSection = STATUS_SECTIONS[section.id];
+    if (statusSection) {
+      const res = await this.fetchSeriesPage(page, {
+        status: statusSection.status,
+        sort: "latest",
+        order: "desc",
+      });
+      return {
+        items: res.data.map((item) => ({
+          type: "simpleCarouselItem",
+          mangaId: item.slug,
+          imageUrl: item.cover,
+          title: Application.decodeHTMLEntities(item.title),
+          subtitle: this.latestChapterLabel(item),
+        })),
+        metadata: this.nextPage(page, res.data.length, res.meta),
+      };
+    }
+
     const res = await this.fetchSeriesPage(page, { sort: "latest", order: "desc" });
     return {
       items: res.data.map((item) => {
@@ -157,10 +189,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof pbconfig> {
   ): Promise<PagedResults<SearchResultItem>> {
     const page = metadata?.page ?? 1;
     const filters = query.metadata;
-    const title = (query.title ?? "")
-      .replace(/[‘’]/g, "'")
-      .replace(/[“”]/g, '"')
-      .trim();
+    const title = (query.title ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
 
     const res = await this.fetchSeriesPage(page, {
       search: title || undefined,

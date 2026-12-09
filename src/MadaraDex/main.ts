@@ -110,6 +110,9 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
       { id: "popular", title: "Popular This Week", type: DiscoverSectionType.prominentCarousel },
       { id: "new", title: "New Series", type: DiscoverSectionType.simpleCarousel },
       { id: "rating", title: "Highest Rated", type: DiscoverSectionType.simpleCarousel },
+      { id: "status_on-going", title: "Ongoing", type: DiscoverSectionType.simpleCarousel },
+      { id: "status_end", title: "Completed", type: DiscoverSectionType.simpleCarousel },
+      { id: "status_on-hold", title: "On Hiatus", type: DiscoverSectionType.simpleCarousel },
     ];
   }
 
@@ -118,7 +121,11 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
     const page = metadata?.page ?? 1;
-    const $ = await this.load(this.indexUrl(page, { order: section.id }));
+    // "status_end" -> the index filtered by status, newest updates first.
+    const params: Record<string, string> = section.id.startsWith("status_")
+      ? { order: "latest", status: section.id.slice("status_".length) }
+      : { order: section.id };
+    const $ = await this.load(this.indexUrl(page, params));
     const cards = parseCards($);
 
     const items: DiscoverSectionItem[] = cards.map((c) => {
@@ -177,10 +184,7 @@ export class MadaraDexExtension implements ExtensionImpl<typeof pbconfig> {
     const page = metadata?.page ?? 1;
     const f = query.metadata;
     const params: Record<string, string> = {
-      q: (query.title ?? "")
-        .replace(/[‘’]/g, "'")
-        .replace(/[“”]/g, '"')
-        .trim(),
+      q: (query.title ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim(),
       order: sortingOption?.id ?? "latest",
     };
     if (f?.type?.[0]) params.type = f.type[0];

@@ -3,7 +3,11 @@ import { expect } from "chai";
 
 import { AsuraScans } from "../AsuraScans/main.js";
 import sourceInfo from "../AsuraScans/pbconfig.js";
-import { registerChapterListChecks, registerDiscoverCheck } from "./chapterChecks.js";
+import {
+  registerChapterListChecks,
+  registerDiscoverCheck,
+  registerHomeRowsCheck,
+} from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
 export async function runTests(logger: TestLogger) {
@@ -21,6 +25,8 @@ export async function runTests(logger: TestLogger) {
     expect(res.items).to.deep.equal([]);
     expect(res.metadata).to.equal(undefined);
   }) as unknown as () => Promise<void>);
+
+  registerHomeRowsCheck(suite, AsuraScans);
 
   await suite.run();
 }

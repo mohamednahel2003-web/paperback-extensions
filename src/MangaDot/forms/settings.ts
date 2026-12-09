@@ -295,10 +295,22 @@ async function setDeletedDiscoverySections(newValue: { id: string; title: string
 }
 
 export function getDiscoverySectionsOrder() {
-  return (
-    (Application.getState("sections") as { id: string; title: string }[] | undefined) ??
-    discoverySections
-  );
+  const saved = Application.getState("sections") as { id: string; title: string }[] | undefined;
+  if (!saved) return discoverySections;
+
+  // One-time: add the status rows (added in 1.2.0) to an order saved before they existed.
+  if (!Application.getState("status_rows_added")) {
+    const merged = [
+      ...saved,
+      ...discoverySections.filter(
+        (d) => d.id.startsWith("status_") && !saved.some((s) => s.id === d.id),
+      ),
+    ];
+    Application.setState(merged, "sections");
+    Application.setState(true, "status_rows_added");
+    return merged;
+  }
+  return saved;
 }
 
 class EditableListTestForm extends Form {

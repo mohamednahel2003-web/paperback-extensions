@@ -27,11 +27,39 @@ import type pbconfig from "./pbconfig";
 
 type Metadata = { page?: number };
 
+/**
+ * Cloudflare ties its clearance cookie to the browser's user agent. Requests must send
+ * the same UA as the in-app verification window, or every request is challenged again
+ * and the app keeps asking to verify (the loop seen in 2.0.0).
+ */
+async function bypassRequest(): Promise<Request> {
+  return {
+    url: `${DOMAIN}/`,
+    method: "GET",
+    headers: {
+      referer: `${DOMAIN}/`,
+      "user-agent": await Application.getDefaultUserAgent(),
+    },
+  };
+}
+
+function isChallenge(response: Response, data: ArrayBuffer): boolean {
+  if (response.headers?.["cf-mitigated"] === "challenge") return true;
+  if (response.headers?.["Cf-Mitigated"] === "challenge") return true;
+  if (response.status !== 403 && response.status !== 503) return false;
+  const body = Application.arrayBufferToUTF8String(data);
+  return body.includes("challenge-platform") || body.includes("<title>Just a moment");
+}
+
 class ManhwaRawInterceptor extends PaperbackInterceptor {
   override async interceptRequest(request: Request): Promise<Request> {
     return {
       ...request,
-      headers: { ...request.headers, referer: `${DOMAIN}/` },
+      headers: {
+        ...request.headers,
+        referer: `${DOMAIN}/`,
+        "user-agent": await Application.getDefaultUserAgent(),
+      },
     };
   }
 
@@ -40,8 +68,8 @@ class ManhwaRawInterceptor extends PaperbackInterceptor {
     response: Response,
     data: ArrayBuffer,
   ): Promise<ArrayBuffer> {
-    if (response.headers?.["cf-mitigated"] === "challenge") {
-      throw new CloudflareError({ url: `${DOMAIN}/`, method: "GET" });
+    if (isChallenge(response, data)) {
+      throw new CloudflareError(await bypassRequest(), "Verify you are human to continue.");
     }
     return data;
   }
@@ -67,10 +95,10 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async saveCloudflareBypassCookies(cookies: Cookie[]): Promise<void> {
+    // Keep every cookie from the verification window (cf_clearance, __cf_bm and the
+    // site's own challenge cookie), so the pass carries over to the extension's requests.
     for (const cookie of cookies) {
-      if (cookie.name.startsWith("cf") || cookie.name.startsWith("__cf")) {
-        this.cookieStorageInterceptor.setCookie(cookie);
-      }
+      this.cookieStorageInterceptor.setCookie(cookie);
     }
   }
 
@@ -116,10 +144,7 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
     metadata: Metadata | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
     const page = metadata?.page ?? 1;
-    const title = (query.title ?? "")
-      .replace(/[‘’]/g, "'")
-      .replace(/[“”]/g, '"')
-      .trim();
+    const title = (query.title ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
 
     // An empty search just browses the latest updates.
     if (!title) {
@@ -209,9 +234,11 @@ export class ManhwaRawExtension implements ExtensionImpl<typeof pbconfig> {
     softFail: number[] = [],
   ): Promise<cheerio.CheerioAPI | undefined> {
     const [response, buffer] = await Application.scheduleRequest({ url, method: "GET" });
-    if (response.status === 403 || response.status === 503) {
-      throw new CloudflareError({ url: `${DOMAIN}/`, method: "GET" });
+    if (isChallenge(response, buffer)) {
+      throw new CloudflareError(await bypassRequest(), "Verify you are human to continue.");
     }
+    // A 403 without a challenge is a hard block on that URL; asking to verify again
+    // would only loop, so report it as a normal error.
     if (softFail.includes(response.status)) return undefined;
     if (response.status >= 400) {
       throw new Error(`ManhwaRaw: request failed with status ${response.status}`);
