@@ -22,7 +22,7 @@ import {
   type UpdateManager,
 } from "@paperback/types";
 
-import { styleItems, withLayouts } from "../shared/settings";
+import { skipFilteredUpdates, styleItems, withLayouts } from "../shared/settings";
 import MangaDotAdvancedSearchForm from "./forms/search";
 import { SettingsForm } from "./forms/settings";
 import { DOMAIN, type PageMetadata, type SearchMetadata } from "./models";
@@ -162,6 +162,8 @@ export class MangaDotExtension implements ExtensionImpl<typeof MangaDotConfig> {
     updateManager: UpdateManager,
     _lastUpdateDate?: Date,
   ): Promise<void> {
+    // Skip titles matching the Updates settings first (no requests needed).
+    await skipFilteredUpdates(updateManager);
     const manga = updateManager.getQueuedItems();
     if (manga[0]) {
       await this.api.getMangaData(manga[0].mangaId);

@@ -9,10 +9,12 @@ import type {
   UpdateManager,
 } from "@paperback/types";
 
+import { updateSkipReason } from "../../../shared/settings";
 import { fetchJSON } from "../../services/network";
 import { getMangaDetails } from "../manga/main";
 import { MDLanguages } from "../shared/languages";
 import { resolveChapterId, resolveMangaId, resolveMangaIds } from "../shared/legacy";
+import { migrateOldSkipSettings } from "../shared/migrate-skip";
 import type {
   ChapterDetailsResponse,
   ChapterRelationship,
@@ -41,10 +43,7 @@ import {
   getMetadataUpdater,
   getOptimizeUpdates,
   getRatings,
-  getSkipNewChapters,
-  getSkipPublicationStatus,
   getSkipSameChapter,
-  getSkipUnreadChapters,
   getUpdateBatchSize,
 } from "../shared/state";
 import {
@@ -61,7 +60,6 @@ import {
   isNotFoundError,
   parseDateOrUndefined,
   precomputeQuery,
-  shouldSkipByCount,
 } from "../shared/utils";
 import {
   assignChapterNumber,
@@ -451,6 +449,7 @@ export async function processTitlesForUpdates(
   // We compare chapter ids, not timestamps.
   _lastUpdateDate?: Date,
 ): Promise<void> {
+  migrateOldSkipSettings();
   const sourceManga = updateManager.getQueuedItems();
 
   // Unresolved ids = deleted (empty chapters). Network errors propagate to retry the pass.
@@ -466,6 +465,11 @@ export async function processTitlesForUpdates(
       continue;
     }
     if (manga.mangaId !== resolved) manga.mangaId = resolved;
+    // Skip titles matching the Updates settings (status, chapter counts) up front.
+    if (updateSkipReason(manga)) {
+      await updateManager.setUpdatePriority(manga.mangaId, "skip");
+      continue;
+    }
     mangaIds.push(manga.mangaId);
     mangaMap.set(manga.mangaId, manga);
   }
@@ -478,10 +482,7 @@ export async function processTitlesForUpdates(
   if (optimizeUpdates) {
     const ratings: string[] = getRatings();
     const languages: string[] = getLanguages();
-    const skipPublicationStatus = getSkipPublicationStatus();
     const batchSize = getUpdateBatchSize();
-    const skipNewChapters = getSkipNewChapters();
-    const skipUnreadChapters = getSkipUnreadChapters();
 
     for (let i = 0; i < mangaIds.length; i += batchSize) {
       const batchIds = mangaIds.slice(i, i + batchSize);
@@ -522,23 +523,16 @@ export async function processTitlesForUpdates(
           // Value compare, not truthiness. The case (stored=id, api=null) happens on DMCA takedown.
           const chapterChanged = (latestApiChapter ?? null) !== (latestStoredChapter ?? null);
 
-          const skipUnread = shouldSkipByCount(
-            skipUnreadChapters,
-            storedManga.unreadChapterCount,
-            storedManga.chapterCount,
-          );
-          const skipNew = shouldSkipByCount(
-            skipNewChapters,
-            storedManga.newChapterCount,
-            storedManga.chapterCount,
-          );
           // Only keep stored when both still mean "complete but unreadable".
           const effectiveStatus = reconcileStoredCompletedStatus(
             mangaData.attributes.status,
             storedManga.mangaInfo?.status,
           );
-          const filterSkip =
-            skipPublicationStatus.includes(effectiveStatus) || skipUnread || skipNew;
+          // Re-check the Updates settings with MangaDex's current status.
+          const filterSkip = !!updateSkipReason({
+            ...storedManga,
+            mangaInfo: { ...storedManga.mangaInfo, status: effectiveStatus },
+          });
 
           if (!chapterChanged || filterSkip) {
             idsToSkip.push(apiId);

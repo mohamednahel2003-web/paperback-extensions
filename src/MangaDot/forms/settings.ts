@@ -16,7 +16,7 @@ import {
 } from "@paperback/types";
 import type { DiscoverSection } from "@paperback/types";
 
-import { RowLayoutForm, showRating } from "../../shared/settings";
+import { RowLayoutForm, showRating, UpdatesForm } from "../../shared/settings";
 import { ADULT_FILTER, discoverySections, ORIGIN } from "../models";
 import type { MangaDotApi } from "../network";
 import {
@@ -154,6 +154,11 @@ export class SettingsForm extends Form {
             title: "Home rows",
             subtitle: "Reorder, or swipe a row to hide it",
             form: new EditableListTestForm(),
+          }),
+          NavigationRow("updates", {
+            title: "Updates",
+            subtitle: "Skip titles when checking the library",
+            form: new UpdatesForm("chapters"),
           }),
           NavigationRow("row_layouts", {
             title: "Row layouts",

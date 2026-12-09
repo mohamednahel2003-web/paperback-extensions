@@ -612,7 +612,7 @@ export async function skipFilteredUpdates(
   }
 }
 
-class UpdatesForm extends Form {
+export class UpdatesForm extends Form {
   constructor(private readonly mode: UpdatesMode) {
     super();
     const self = this as unknown as Record<string, unknown>;

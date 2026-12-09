@@ -417,3 +417,44 @@ export function registerDisplayOptionsCheck(
     return report.join(" | ");
   }) as unknown as () => Promise<void>);
 }
+
+/** Real titles in a fake library: with "skip Completed" on, only the completed one is skipped. */
+export function registerUpdateSkipCheck(
+  suite: TestSuite,
+  extension: DiscoverSectionProviding & {
+    processTitlesForUpdates(manager: unknown): Promise<void>;
+  },
+) {
+  suite.test("updateSkipping", (async () => {
+    const row = (await extension.getDiscoverSections()).find((s) => s.type !== 4)!;
+    const items = (await extension.getDiscoverSectionItems(row, undefined)).items as {
+      mangaId: string;
+    }[];
+    const [a, b] = [items[0]!.mangaId, items[1]!.mangaId];
+    const fake = (id: string, status: string) => ({
+      mangaId: id,
+      mangaInfo: { status, primaryTitle: id, secondaryTitles: [], synopsis: "", thumbnailUrl: "" },
+      chapterCount: 10,
+      unreadChapterCount: 0,
+      newChapterCount: 0,
+    });
+    const skipped: string[] = [];
+    Application.setState(["completed"], "update_skip_status");
+    try {
+      await extension.processTitlesForUpdates({
+        getQueuedItems: () => [fake(a, "Completed"), fake(b, "Ongoing")],
+        setUpdatePriority: async (id: string, p: string) => {
+          if (p === "skip") skipped.push(id);
+        },
+        setNewChapters: async () => {},
+        getNumberOfChapters: async () => 10,
+        getChapters: async () => [],
+      });
+    } finally {
+      Application.setState(undefined, "update_skip_status");
+    }
+    expect(skipped, "skipped").to.include(a);
+    expect(skipped, "kept").to.not.include(b);
+    return `skipped completed ${a}, kept ongoing ${b}`;
+  }) as unknown as () => Promise<void>);
+}

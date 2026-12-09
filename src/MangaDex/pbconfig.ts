@@ -6,7 +6,7 @@ import { ContentRating, SourceIntents, type ExtensionInfo } from "@paperback/typ
 export default {
   name: "MangaDex",
   description: "Extension that pulls content from mangadex.org.",
-  version: "1.6.0",
+  version: "1.7.0",
   icon: "icon.png",
   language: "multi",
   contentRating: ContentRating.EVERYONE,

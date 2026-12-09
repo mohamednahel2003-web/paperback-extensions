@@ -9,6 +9,7 @@ import {
   registerGenreRowsCheck,
   registerRowLayoutCheck,
   registerSettingsCheck,
+  registerUpdateSkipCheck,
 } from "./chapterChecks.js";
 import { TestSuite, registerDefaultTests } from "./suite.js";
 
@@ -19,6 +20,7 @@ export async function runTests(logger: TestLogger) {
   registerHomeRowsCheck(suite, MangaDot);
 
   registerSettingsCheck(suite, MangaDot);
+  registerUpdateSkipCheck(suite, MangaDot as never);
   registerRowLayoutCheck(suite, MangaDot);
   registerGenreRowsCheck(suite, MangaDot as never);
   registerExtraRowsCheck(suite, MangaDot as never);
