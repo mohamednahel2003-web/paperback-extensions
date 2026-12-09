@@ -446,13 +446,18 @@ async function getLatestUpdatesItems(
         imageUrl: x.imageUrl,
         mangaId: x.mangaId,
         title: x.title,
-        // No number and no title = a oneshot; say so instead of leaving it blank.
+        // No number and no title = a oneshot; show its page count like nhentai.
         subtitle:
           parseChapterTitle(chapter.attributes ?? {}, {
             compact: false,
             showVolume,
             showChapter,
-          }) || (showChapter ? "Oneshot" : ""),
+          }) ||
+          (showChapter
+            ? chapter.attributes?.pages
+              ? `${chapter.attributes.pages} pages`
+              : "Oneshot"
+            : ""),
         publishDate,
         contentRating: x.contentRating,
         type: "chapterUpdatesCarouselItem" as const,

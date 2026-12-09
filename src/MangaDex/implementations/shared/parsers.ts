@@ -308,6 +308,7 @@ export const parseMangaList = (
     let chapterNumber: string | undefined;
     // A chapter with no number is a oneshot on MangaDex; label it instead of leaving it blank.
     let isOneshot = false;
+    let oneshotPages: number | undefined;
     if (chapterDetailsMap) {
       const latestChapterId = manga.attributes.latestUploadedChapter;
       const latestChapterDetails = latestChapterId ? chapterDetailsMap[latestChapterId] : undefined;
@@ -315,6 +316,7 @@ export const parseMangaList = (
         chapterVolume = latestChapterDetails.volume ?? undefined;
         chapterNumber = latestChapterDetails.chapter ?? undefined;
         isOneshot = !chapterNumber;
+        oneshotPages = latestChapterDetails.pages || undefined;
       }
       // Completed series carry their final chapter; it beats a re-uploaded old chapter,
       // and covers titles whose chapters in your languages were removed.
@@ -331,7 +333,9 @@ export const parseMangaList = (
 
     const chapterInfo =
       isOneshot && showChapter
-        ? "Oneshot"
+        ? oneshotPages
+          ? `${oneshotPages} pages`
+          : "Oneshot"
         : parseChapterTitle(
             { title: undefined, volume: chapterVolume, chapter: chapterNumber },
             { showVolume, showChapter, compact: showSearchRatingInSubtitle },
