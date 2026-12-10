@@ -21,6 +21,28 @@ import type { MadaraGeneric } from "./main";
 import { decryptData, extractVariableValues } from "./utils";
 
 export class MadaraParser {
+  /**
+   * The description. Newer Madara themes (e.g. Toonily) use div.summary__content, with the
+   * story first and site filler after it ("X is an ongoing Korean ... manhwa", "It is also
+   * commonly searched as ...", "Whether you search for ..."), which is left out.
+   */
+  parseSynopsis($: CheerioAPI): string {
+    const legacy = $("div.description-summary, div.summary-container, div.manga-excerpt").first();
+    if (legacy.length && legacy.text().trim()) return legacy.text();
+
+    const filler =
+      /^(it is also commonly searched as|whether you search for)|\bis an? (ongoing|on-going|completed|finished|on hold|hiatus)\b[^.]*\b(manhwa|manga|manhua|webtoon|comic)\b/i;
+    const content = $("div.summary__content").first();
+    const paragraphs = content
+      .find("p")
+      .toArray()
+      .map((el) => $(el).text().replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    if (!paragraphs.length) return content.text();
+    const story = paragraphs.filter((text) => !filler.test(text));
+    return (story.length ? story : paragraphs).join("\n\n");
+  }
+
   async parseMangaDetails(
     $: CheerioAPI,
     mangaId: string,
@@ -52,9 +74,7 @@ export class MadaraParser {
     const artist: string = Application.decodeHTMLEntities(
       $("div.artist-content").first().text().replace("\\n", "").trim(),
     ).replace("Updating", "");
-    const synopsis: string = Application.decodeHTMLEntities(
-      $("div.description-summary, div.summary-container, div.manga-excerpt").first().text(),
-    )
+    const synopsis: string = Application.decodeHTMLEntities(this.parseSynopsis($))
       .replace("Show more", "")
       .trim();
 
