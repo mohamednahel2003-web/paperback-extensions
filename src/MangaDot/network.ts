@@ -76,11 +76,21 @@ export class MangaDotInterceptor extends PaperbackInterceptor {
 
 export class MangaDotApi {
   private async fetchApi<T>(request: Request): Promise<T> {
-    const [, data] = await Application.scheduleRequest(request);
+    const [response, data] = await Application.scheduleRequest(request);
+    const text = Application.arrayBufferToUTF8String(data);
 
     try {
-      return JSON.parse(Application.arrayBufferToUTF8String(data)) as T;
+      return JSON.parse(text) as T;
     } catch {
+      // The whole site answers with an HTML maintenance page during downtime.
+      if (/under maintenance/i.test(text)) {
+        throw new Error("MangaDot is down for maintenance. Try again later.");
+      }
+      if (response.status >= 500) {
+        throw new Error(
+          `MangaDot isn't responding right now (error ${response.status}). Try again later.`,
+        );
+      }
       throw new Error(`Failed to fetch data from ${request.url} (Invalid response)`);
     }
   }
